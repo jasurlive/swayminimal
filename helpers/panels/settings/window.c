@@ -310,7 +310,7 @@ static GtkWidget *page_general(void) {
     GtkWidget *gd = group_new(p, "Desktop", "The background behind your windows: theme colour, logo and a name. "
                                             "Logo off and an empty name: a plain colour, nothing else.");
     entry_row(gd, "Name under the logo (empty: none)", cfg_str("desktop", "name"), desktop_name_apply, NULL);
-    cfg_switch(gd, "Logo", "Your distribution's logo in the middle of the desktop", "desktop", "logo", CH_DESKTOP);
+    cfg_switch(gd, "Logo", "The swayminimal logo in the middle of the desktop", "desktop", "logo", CH_DESKTOP);
     GtkWidget *gf = group_new(p, "Font", NULL);
     GtkWidget *fr = row_add(gf, "Interface font", "Used by the bar, panels, Settings, lock screen and other apps");
     GtkWidget *fb = gtk_font_dialog_button_new(gtk_font_dialog_new());
@@ -614,13 +614,21 @@ static GtkWidget *page_system(void) {
     return sc;
 }
 
-static char *first_line(const char *cmd) {   // `cmd --version`, first line, or NULL
-    char *out = NULL;
+// `cmd --version`: first non-empty line that isn't a log line ("[...] ..."), or NULL.
+// waybar >= 0.16 prints "[time] [info] no JOURNAL_STREAM..." to stdout before its version.
+static char *first_line(const char *cmd) {
+    char *out = NULL, *res = NULL;
     const char *argv[] = {cmd, "--version", NULL};
     g_spawn_sync(NULL, (char **)argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, NULL, NULL);
-    if (out) out[strcspn(out, "\n")] = 0;
-    if (out && !*out) g_clear_pointer(&out, g_free);
-    return out;
+    if (!out) return NULL;
+    char **lines = g_strsplit(out, "\n", -1);
+    for (int i = 0; lines[i] && !res; i++) {
+        char *l = g_strstrip(lines[i]);
+        if (*l && *l != '[') res = g_strdup(l);
+    }
+    g_strfreev(lines);
+    g_free(out);
+    return res;
 }
 
 static GtkWidget *page_about(void) {

@@ -3,11 +3,7 @@
 {
   "layer": "top",
   "position": "top",
-  "height": 45,
-  "margin-top": 4,
-  "margin-left": 4,
-  "margin-right": 4,
-  "spacing": 10,
+  // height, margins and spacing: worked out from the bar's text size (helpers/panels/settings/render.c)
   "reload_style_on_change": true,
 
   "modules-left":   ["sway/workspaces", "sway/mode"],
@@ -116,8 +112,8 @@
   "network#speed": {
     "cursor": true,
     "interval": 2,
-    "format": "<span size='125%' rise='-1pt'>󰄠</span>  {bandwidthDownBytes}",
-    "format-disconnected": "<span size='125%' rise='-1pt'>󰄠</span>  0B/s",
+    "format": "<span size='125%'>󰄠</span>  {bandwidthDownBytes}",
+    "format-disconnected": "<span size='125%'>󰄠</span>  0B/s",
     "tooltip": false,
     // left inside its fixed width (see fixed_widths_css): the icon never moves
     "align": 0,

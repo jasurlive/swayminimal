@@ -210,7 +210,7 @@ One resident GTK4 + gtk4-layer-shell program, software rendering, same CSS. All 
 
 | ✓ | Feature | hyprminimal | swayminimal | Status |
 |---|---|---|---|---|
-| [x] | Background layer per monitor: theme colour, logo (rendered PNG, `™` removed), wordmark; live on theme/name/logo change | Arch glyph from Symbols Nerd Font | same, drawing the logo glyph of the running distro (`ID` from os-release: Arch, Debian, Ubuntu, Fedora, openSUSE; Arch-style generic Linux glyph otherwise). On Arch it is identical | equiv (P10) |
+| [x] | Background layer per monitor: theme colour, logo (rendered PNG, `™` removed), wordmark; live on theme/name/logo change | Arch glyph from Symbols Nerd Font | own logo instead (`logo.svg`, four dwindle tiles), drawn by `render.c` in the theme colour; same on every distro | decided (P10) |
 
 ### 6.8 Media capsule (`helpers/media.c`)
 
@@ -224,7 +224,7 @@ One resident GTK4 + gtk4-layer-shell program, software rendering, same CSS. All 
 |---|---|---|---|---|
 | [x] | Window of the resident program, floating, centred, `min(1280, 92 % of monitor) × min(860, 90 %)` | window rule with expressions | the program's app id is `dev.swayminimal.Panels` (`for_window … floating enable`); `wm.c` finds Settings by its pid and title and sends `resize set` + `move position center`, computed from the output when it maps | equiv |
 | [x] | Close parks it (instant next time); Super+I shows it here or hides it if it's on the current workspace; Esc closes (dialog first, then a search with text) | `special:` workspace | sway scratchpad: `move scratchpad` / `[con_id=N] scratchpad show` (through `wm.c`). **live** | equiv |
-| [x] | Click outside closes Settings (not in its own dialogs, the bar or our popups) | Lua click hook | P4: the catcher layer with holes over every visible floating window (Settings, its dialogs, file pickers; from `wm.c`), reshaped when the pointer comes back over it; off while Settings is on another workspace. That click is used up. **live** | equiv |
+| [x] | Settings stays open on a click outside it (closed with Esc, Super+I or its close button) | same | Settings is an ordinary floating window: no catcher, clicks outside go to what you clicked. **live** | same |
 | [x] | Nudge the cursor so the wheel works without moving the mouse | `wake_pointer` (Hyprland quirk) | **dropped**: sway sends pointer enter to a window mapped under the cursor. **live** | same |
 | [x] | Sidebar with type-to-search (words), lazily built pages, remembers the last page, toasts, in-window dialogs, "not running" banner with Start, red error banner with Retry / Apply again | GTK | same | same |
 | [x] | `swayminimal-settings [--page NAME] [--apply] [--toggle-bar]` | same | same | same |
@@ -340,7 +340,7 @@ You approved the recommendations and asked for three cuts.
 |---|---|
 | P1 | (a) own locker `helpers/lock.c` (GTK4 session lock + PAM, fingerprint through fprintd's D-Bus API) sharing `helpers/lock/ui.c` with the greeter: a small binary that runs only while locked; `msg lock` restarts it if it crashes |
 | P2 | no idle daemon, `idle_inhibit` rules dropped |
-| P3, P4 | catcher layer for click-outside (P4: with holes over the floating windows) |
+| P3, P4 | catcher layer for click-outside popups (P4: none for Settings) |
 | P5 | night light **removed** on your request (was: wlsunset at a fixed temperature). One package fewer and no Settings page, tile or `msg` actions; GUIDE shows how to run wlsunset or gammastep yourself |
 | P6 | `scripts/screenshot.sh`: grim + slurp, window rects from `panels --rects` (no jq), notification via `busctl` (no libnotify), annotate with satty |
 | P7 | Symbols Nerd Font file shipped in `fonts/` for every distro |
@@ -363,7 +363,7 @@ The original proposals, for reference:
 
 **P3. Click outside a popup.** Sway can't pass a click on to a window and tell us about it at the same time. Proposal: while a popup is open, a transparent full-screen layer under it (exclusive zone 0, so the bar's area stays clickable) catches the click and closes the popup. Difference: that click is used up, so you click once more on the window.
 
-**P4. Click outside Settings.** Same catcher, with its input region cut out over Settings and its dialogs (rects from `wm.c`), so Settings itself stays usable. Same difference as P3. The alternative, hiding Settings when it loses focus, would also hide it when the mouse merely hovers another window, because focus follows the mouse.
+**P4. Click outside Settings.** Nothing: Settings is an ordinary floating window and a click outside it goes to the window you clicked (the earlier catcher with holes cut over Settings fell out of step whenever sway moved or resized it, and closed Settings on clicks inside it). Hiding Settings when it loses focus would hide it when the mouse merely hovers another window, because focus follows the mouse.
 
 **P5. Night light.** wlsunset has no "fixed temperature" flag. Plan: `wlsunset -t T -T T+1 -S 00:00 -s 00:01 -d 1` keeps the night temperature all day. I'll verify it at step 4. If it doesn't hold, the fallback is `gammastep -O T`, which is in all four repos.
 
@@ -375,7 +375,7 @@ The original proposals, for reference:
 
 **P9. Clipboard persistence (`wl-clip-persist`).** I believe only Arch and openSUSE package it. Options: install it where packaged, and `status` says the feature is missing elsewhere; or implement it in panels with wlr-data-control (wayland-client + protocol code: a new dependency and real code). I recommend the first.
 
-**P10. Desktop logo.** On non-Arch systems an Arch logo would be wrong, so I'd draw the distro's own Nerd Font glyph (`ID` → glyph table in `render.c`). Arch is unchanged. Setting text: "Logo: your distribution's logo".
+**P10. Desktop logo.** swayminimal has its own mark instead of a distribution logo: `logo.svg`, four tiles split the way the tiling layout splits windows. `render.c` draws the same shapes (`LOGO_TILES`) to `.generated/logo.png` and writes a themed `.generated/logo.svg`. Setting text: "Logo: the swayminimal logo".
 
 **P11. NVIDIA.** The proprietary driver isn't in the official Fedora/openSUSE repos (RPM Fusion / NVIDIA's own repo). The installer installs mesa, says how to get the driver there, and starts sway with `--unsupported-gpu` when the driver is loaded.
 

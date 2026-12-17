@@ -1,7 +1,7 @@
 // The Settings window: sidebar with search, lazily built pages, show / park / toggle (Super+I), Esc.
 
 static SPage PAGES[] = {
-    {"general", "General", "applications-system-symbolic", "font theme desktop background logo name arch", "settings", page_general, NULL},
+    {"general", "General", "applications-system-symbolic", "font theme desktop background logo name", "settings", page_general, NULL},
     {"bar", "Bar", "view-app-grid-symbolic", "bar widgets clock date wifi bluetooth volume tray battery media hide", "waybar", page_bar, NULL},
     {"notifications", "Notifications", "preferences-system-notifications-symbolic", "notifications dnd do not disturb timeout popup",
      "panels", page_notifications, NULL},
@@ -248,7 +248,6 @@ static void settings_present(const char *page) {
     if (!fresh && gtk_widget_get_mapped(SW.win)) wm_own_show();
     gtk_window_present(GTK_WINDOW(SW.win));
     SW.shown = TRUE;
-    catchers_settings(TRUE);
     // type to jump: the sidebar search gets the keyboard (Keybinds keeps its own search), cleared
     SPage *p = current_page();
     if (!p || strcmp(p->id, "keybinds")) {
@@ -261,7 +260,6 @@ static void settings_present(const char *page) {
 static void settings_hide(void) {
     if (!SW.win) return;
     SW.shown = FALSE;
-    catchers_settings(FALSE);
     dialog_close();
     if (!wm_own_park()) gtk_widget_set_visible(SW.win, FALSE);
 }

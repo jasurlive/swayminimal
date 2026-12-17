@@ -1,7 +1,7 @@
 /* Bar popups (helpers/panels.c). Tokyo Night Moon colours: themes.recolor()
    swaps them per theme; `swayminimal-settings --apply` writes the result to .generated/panels.css. */
 window.swayminimal-panel { background: transparent; }
-/* desktop background (helpers/panels.c): plain theme colour, Arch logo (.generated/arch-logo.png) and wordmark */
+/* desktop background (helpers/panels.c): plain theme colour, swayminimal logo (.generated/logo.png, from logo.svg) and wordmark */
 window.swayminimal-background { background: #222436; }
 .bg-word { font-size: 30px; font-weight: 300; letter-spacing: 8px; color: #a9b1d6; opacity: 0.45; }
 .bg-logo + .bg-word { margin-top: 18px; }   /* the gap only under the logo */

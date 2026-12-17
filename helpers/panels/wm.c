@@ -296,16 +296,27 @@ static gboolean find_focused(JsonObject *o, JsonObject *p, gpointer d) {
     return TRUE;
 }
 
-// dwindle: the next window splits the focused tiled one along its longer side (not in tabs or stacks)
-static void wm_dwindle(void) {
+// dwindle: the next window splits the focused tiled one along its longer side (not in tabs or stacks).
+// Runs on every focus change, and focus_follows_mouse makes that every hover, so it must cost nothing
+// most of the time: `con` (the event's container) is checked first, and a window whose id and shape are
+// the same as last time is skipped without asking sway anything. Only when the parent's layout is wrong
+// is `split` sent: in sway a split with siblings wraps the window in a new container and re-lays out the
+// workspace (one transaction, every tiled client asked to redraw), which is what made hovering stutter.
+static void wm_dwindle(JsonObject *con) {
+    static gint64 last_id, last_w, last_h;
+    if (!con || !wm_is_window(con) || strcmp(wm_str(con, "type"), "con") ||
+        json_object_get_int_member_with_default(con, "fullscreen_mode", 0)) return;
+    gint64 id = wm_id(con), w = wm_rect(con, "width"), h = wm_rect(con, "height");
+    if (id == last_id && w == last_w && h == last_h) return;
     JsonNode *n = wm_request(IPC_TREE, NULL);
     Found f = {0};
     if (n && JSON_NODE_HOLDS_OBJECT(n) && wm_walk(json_node_get_object(n), NULL, find_focused, &f) && f.parent &&
-        wm_is_window(f.node) && !strcmp(wm_str(f.node, "type"), "con") &&
-        !json_object_get_int_member_with_default(f.node, "fullscreen_mode", 0)) {
+        wm_id(f.node) == id) {
+        last_id = id; last_w = w; last_h = h;
         const char *pl = wm_str(f.parent, "layout");
-        if (strcmp(pl, "tabbed") && strcmp(pl, "stacked"))
-            wm_command("split %s", wm_rect(f.node, "width") > wm_rect(f.node, "height") ? "h" : "v");
+        const char *want = w > h ? "splith" : "splitv";
+        if (strcmp(pl, "tabbed") && strcmp(pl, "stacked") && strcmp(pl, want))
+            wm_command("[con_id=%" G_GINT64_FORMAT "] split %c", id, want[5]);
     }
     if (n) json_node_unref(n);
 }
@@ -342,41 +353,6 @@ static int wm_print_rects(void) {
     wm_walk(json_node_get_object(n), NULL, print_rect, NULL);
     json_node_unref(n);
     return 0;
-}
-
-// ---------------------------------------------------------------- holes in the click catcher
-// While Settings shows, a click outside it closes it: every visible floating window (Settings, its dialogs,
-// file pickers) is left clickable. Rectangles in layout coordinates (x, y, width, height).
-static gboolean collect_floating(JsonObject *o, JsonObject *p, gpointer d) {
-    (void)p;
-    if (!wm_is_window(o) || strcmp(wm_str(o, "type"), "floating_con") ||
-        !json_object_get_boolean_member_with_default(o, "visible", FALSE)) return FALSE;
-    int r[4] = {(int)wm_rect(o, "x"), (int)wm_rect(o, "y"), (int)wm_rect(o, "width"), (int)wm_rect(o, "height")};
-    g_array_append_vals(d, r, 4);
-    return FALSE;
-}
-
-static GArray *wm_floating_rects(void) {   // ints, 4 per window
-    GArray *a = g_array_new(FALSE, FALSE, sizeof(int));
-    JsonNode *n = wm_request(IPC_TREE, NULL);
-    if (n && JSON_NODE_HOLDS_OBJECT(n)) wm_walk(json_node_get_object(n), NULL, collect_floating, a);
-    if (n) json_node_unref(n);
-    return a;
-}
-
-// where an output's usable area (what a layer surface with exclusive zone 0 covers) starts
-static gboolean wm_area_origin(const char *connector, int *x, int *y) {
-    JsonNode *n = wm_request(IPC_WORKSPACES, NULL);
-    gboolean found = FALSE;
-    for (guint i = 0; n && JSON_NODE_HOLDS_ARRAY(n) && i < json_array_get_length(json_node_get_array(n)) && !found; i++) {
-        JsonObject *ws = json_array_get_object_element(json_node_get_array(n), i);
-        if (strcmp(wm_str(ws, "output"), connector) || !json_object_get_boolean_member_with_default(ws, "visible", FALSE)) continue;
-        *x = (int)wm_rect(ws, "x");
-        *y = (int)wm_rect(ws, "y");
-        found = TRUE;
-    }
-    if (n) json_node_unref(n);
-    return found;
 }
 
 // ---------------------------------------------------------------- our own window (Settings)
@@ -476,7 +452,7 @@ static gboolean wm_event(gint fd, GIOCondition cond, gpointer d) {
             if (!strcmp(wm_str(con, "name"), SETTINGS_TITLE)) wm_place(wm_id(con));
         } else if (wm_on_change) wm_on_change();
     }
-    if (type == IPC_EVENT_WINDOW && !strcmp(change, "focus")) wm_dwindle();
+    if (type == IPC_EVENT_WINDOW && !strcmp(change, "focus")) wm_dwindle(con);
     if (n) json_node_unref(n);
     g_free(body);
     return G_SOURCE_CONTINUE;

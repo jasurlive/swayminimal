@@ -8,8 +8,8 @@
 //   settings.json without opening a window (helpers/panels/settings/)
 //   control center (Super+S) and the notification daemon (helpers/panels/control.c, notify.c)
 //   volume / brightness OSD (helpers/panels/osd.c)
-//   desktop background (theme colour + distribution logo), the clock click strip on the bar
-//   (.generated/clock_zone.json), the click-outside catcher, and everything said to sway (helpers/panels/wm.c)
+//   desktop background (theme colour + swayminimal logo), the clock click strip on the bar
+//   (.generated/clock_zone.json), the popups' click-outside catcher, and everything said to sway (helpers/panels/wm.c)
 // Theme: .generated/panels.css (written by `swayminimal-settings --apply`), reloaded live; popup position
 // and timeout: .generated/notify.conf.
 // D-Bus (org.gtk.Actions on dev.swayminimal.Panels, /dev/swayminimal/Panels), used by bin/swayminimal-msg:
@@ -246,7 +246,6 @@ static void panel_fit_width(Panel *p) {
     gtk_scrolled_window_set_max_content_width(GTK_SCROLLED_WINDOW(p->clamp), w);
 }
 static void manager_close(void);
-static void catchers_settings(gboolean shown);
 
 static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType m, gpointer data) {
     (void)c; (void)code; (void)m;
@@ -2410,49 +2409,17 @@ static Panel *find_panel(const char *kind) {
 
 // --------------------------------------------------------------------------- click-outside catcher
 // While a popup is open, an invisible layer covers every monitor (less the bar: exclusive zone 0) under it;
-// a click there closes the popup. While Settings shows (and no popup), the same layer has holes over every
-// floating window (Settings and its dialogs), and a click outside them closes Settings. That click goes no
-// further: sway has no way to pass it on.
+// a click there closes the popup. That click goes no further: sway has no way to pass it on.
+// Settings has none: it is an ordinary floating window, closed with Esc, Super+I or its close button.
 static GPtrArray *catchers;
-static gboolean settings_catch;   // Settings shows: catch clicks around it
-static void settings_hide(void);
 
 static void catcher_pressed(GtkGestureClick *g, int n, double x, double y, gpointer d) {
     (void)g; (void)n; (void)x; (void)y; (void)d;
-    if (current) manager_close();
-    else settings_hide();
-}
-
-// input region: the whole surface while a popup is open, else all of it but the floating windows
-static void catchers_shape(void) {
-    GArray *holes = current ? NULL : wm_floating_rects();
-    for (guint i = 0; catchers && i < catchers->len; i++) {
-        GtkWidget *c = catchers->pdata[i];
-        GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(c));
-        if (!sf) continue;
-        cairo_region_t *r = cairo_region_create_rectangle(&(cairo_rectangle_int_t){0, 0, 65535, 65535});
-        int ox, oy;
-        GdkMonitor *mon = g_object_get_data(G_OBJECT(c), "hm-monitor");
-        if (holes && wm_area_origin(gdk_monitor_get_connector(mon), &ox, &oy))
-            for (guint h = 0; h + 3 < holes->len; h += 4) {
-                int *v = &g_array_index(holes, int, h);
-                cairo_region_subtract_rectangle(r, &(cairo_rectangle_int_t){v[0] - ox, v[1] - oy, v[2], v[3]});
-            }
-        gdk_surface_set_input_region(sf, r);
-        cairo_region_destroy(r);
-    }
-    if (holes) g_array_free(holes, TRUE);
-}
-
-// the pointer comes back over the catcher: Settings may have been moved meanwhile
-static void catcher_enter(GtkEventControllerMotion *m, double x, double y, gpointer d) {
-    (void)m; (void)x; (void)y; (void)d;
-    if (!current) catchers_shape();
+    manager_close();
 }
 
 static void catchers_show(gboolean on) {
     if (!LS) return;
-    on = on || settings_catch;
     if (on && !catchers) {
         catchers = g_ptr_array_new_with_free_func((GDestroyNotify)gtk_window_destroy);
         GListModel *mons = gdk_display_get_monitors(gdk_display_get_default());
@@ -2470,25 +2437,16 @@ static void catchers_show(gboolean on) {
             gtk_layer_set_exclusive_zone(w, 0);                     // stays off the bar
             gtk_layer_set_monitor(w, mon);
             for (int e = 0; e < GTK_LAYER_SHELL_EDGE_ENTRY_NUMBER; e++) gtk_layer_set_anchor(w, e, TRUE);
-            g_object_set_data_full(G_OBJECT(c), "hm-monitor", mon, g_object_unref);
+            g_object_unref(mon);
             GtkGesture *click = gtk_gesture_click_new();
             gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), 0);
             g_signal_connect(click, "pressed", G_CALLBACK(catcher_pressed), NULL);
             gtk_widget_add_controller(c, GTK_EVENT_CONTROLLER(click));
-            GtkEventController *motion = gtk_event_controller_motion_new();
-            g_signal_connect(motion, "enter", G_CALLBACK(catcher_enter), NULL);
-            gtk_widget_add_controller(c, motion);
             g_ptr_array_add(catchers, c);
         }
     }
     // mapped before the popup, so the popup stacks above it
     for (guint i = 0; catchers && i < catchers->len; i++) gtk_widget_set_visible(catchers->pdata[i], on);
-    if (on) catchers_shape();
-}
-
-static void catchers_settings(gboolean shown) {   // Settings shows / hides (helpers/panels/settings/app.c)
-    settings_catch = shown;
-    catchers_show(current != NULL);
 }
 
 static void catchers_rebuild(void) {   // the monitor list changed
@@ -2612,7 +2570,7 @@ static void reload_zones(void) {
 }
 
 // --------------------------------------------------------------------------- desktop background
-// No wallpaper program: one BACKGROUND layer per monitor with the theme colour, the distribution's logo
+// No wallpaper program: one BACKGROUND layer per monitor with the theme colour, the swayminimal logo
 // (.generated/logo.png) and a wordmark (styled in .generated/panels.css); both follow the theme live. Drawn once, nothing ticks.
 // sway paints the same colour itself (output * bg, .generated/sway-theme) whenever we're not running,
 // so a restart never flashes black.
@@ -2752,10 +2710,8 @@ static void monitors_changed(GListModel *l, guint pos, guint rem, guint add, gpo
 // --------------------------------------------------------------------------- sway events
 // The control center (Super+S) and the Wi-Fi list opened from it close when the workspace or the focused
 // monitor changes (Super+2) or a window opens: as layer surfaces they would stay on top of it.
-// Settings left behind on another workspace: no clicks are caught for it here.
 static void wm_changed(void) {
     if (current == &ccp || current == &wifip) manager_close();
-    if (SW.shown) catchers_settings(wm_own_here());
 }
 
 // --------------------------------------------------------------------------- application
@@ -2782,7 +2738,23 @@ static void act_settings(GSimpleAction *a, GVariant *v, gpointer d) {
     else settings_present(s);
 }
 static void act_settings_close(GSimpleAction *a, GVariant *v, gpointer d) { (void)a; (void)v; (void)d; if (SW.shown) settings_hide(); }
-static void act_bar_toggled(GSimpleAction *a, GVariant *v, gpointer d) { (void)a; (void)v; (void)d; settings_bar_toggled(); }
+// Super+M: waybar already hid/showed itself (SIGUSR1); sway now resizes every tiled window into the freed
+// strip and waits for each to redraw. Remembering it (save + render, ~0.1 s, and the clock strip rebuilt
+// from clock_zone.json) waits until the presses stop: each press restarts the wait, so pressing many
+// times in a row never saves or rebuilds anything in between. An even number of presses cancels out.
+static guint bar_pending, bar_timer;
+static gboolean bar_save_later(gpointer d) {
+    (void)d;
+    if (bar_pending % 2) settings_bar_toggled();
+    bar_pending = bar_timer = 0;
+    return G_SOURCE_REMOVE;
+}
+static void act_bar_toggled(GSimpleAction *a, GVariant *v, gpointer d) {
+    (void)a; (void)v; (void)d;
+    bar_pending++;
+    if (bar_timer) g_source_remove(bar_timer);
+    bar_timer = g_timeout_add(700, bar_save_later, NULL);
+}
 
 static void startup(GApplication *a, gpointer d) {
     (void)d;

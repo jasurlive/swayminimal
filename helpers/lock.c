@@ -136,7 +136,7 @@ static void ui_forget(GtkWindow *win) {   // its window is going away (a monitor
 
 static void cover(GdkMonitor *mon) {
     GtkWindow *w = GTK_WINDOW(gtk_window_new());
-    ui_new(w, FALSE);
+    ui_new_scaled(w, FALSE, gdk_monitor_get_scale(mon));   // hyprlock's layout, like hyprminimal
     gtk_widget_set_cursor_from_name(GTK_WIDGET(w), "none");   // no pointer on the lock screen
     g_signal_connect(w, "destroy", G_CALLBACK(ui_forget), NULL);
     gtk_session_lock_instance_assign_window_to_monitor(LOCK, w, mon);

@@ -105,8 +105,10 @@ it in its app (or dismiss it when the app offers nothing to open).
 
 ### Clicking outside
 
-While a bar popup, the control center or Settings is open, a click anywhere outside it closes it. sway can't
+While a bar popup or the control center is open, a click anywhere outside it closes it. sway can't
 pass that click on to the window underneath, so it only closes: click again to use that window.
+Settings is an ordinary window: a click outside it goes to what you clicked, and Settings stays open.
+Close it with **Esc**, **Super+I** or its close button.
 
 ---
 
@@ -148,7 +150,7 @@ Any key that is missing from the file falls back to its default.
 
 ### Desktop background
 No wallpaper and no wallpaper program. The popup program (`helpers/panels.c`) draws the theme's background
-colour, your distribution's logo and a name (default "swayminimal") on a background layer, once per monitor.
+colour, the swayminimal logo (`logo.svg`: four tiles, split the way windows tile) and a name (default "swayminimal") on a background layer, once per monitor.
 Both follow the theme live.
 
 | Setting | Key | Default | Notes |
@@ -459,7 +461,7 @@ To see the crash details, check its core dump: `coredumpctl list waybar`, then `
 ### Things sway does differently from other tiling desktops
 - Dragging a floating window to a screen edge doesn't snap it.
 - X11 apps on a scaled monitor are drawn at the monitor's scale by sway (they can look soft); native Wayland apps are sharp.
-- A click outside a popup or Settings closes it but isn't passed on (see [Clicking outside](#clicking-outside)).
+- A click outside a popup closes it but isn't passed on (see [Clicking outside](#clicking-outside)).
 
 ---
 

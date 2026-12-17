@@ -42,10 +42,12 @@ install_greeter() {
     "    xkb_layout $(layout)" \
     "    xkb_numlock enabled" \
     "}" \
+    "swaybg_command -" \
+    "xwayland disable" \
     "seat * hide_cursor 3000" \
     "default_border none" \
     "for_window [app_id=\"^dev\\.swayminimal\\.Greeter\$\"] fullscreen enable" \
-    "exec \"$DEST/greeter; swaymsg exit\"" > "$DEST/sway.conf"
+    "exec \"$DEST/greeter; swaymsg exit >/dev/null 2>/dev/null\"" > "$DEST/sway.conf"
   printf '%s\n' "#!/bin/sh" "# started by greetd as the greeter user" \
     "export XDG_CACHE_HOME=$STATE" "exec sway --unsupported-gpu -c $DEST/sway.conf" > "$DEST/run"
   chmod 755 "$DEST/run"

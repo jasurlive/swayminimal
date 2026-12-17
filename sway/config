@@ -8,6 +8,10 @@ set $hm ~/.local/share/swayminimal
 # Every monitor at its preferred mode, placed automatically, scaled 1.25 (1080p laptops look right).
 # For a fixed layout use nwg-displays (Settings -> System -> Displays): it writes ./outputs.
 output * scale 1.25
+# no wallpaper program: the desktop colour is drawn by swayminimal's panels, so never spawn swaybg
+swaybg_command -
+# Wayland only: no Xwayland server (X11-only apps won't run)
+xwayland disable
 include ~/.config/sway/outputs
 
 # ── Input ────────────────────────────────────────────────────────────────
@@ -19,6 +23,7 @@ input type:keyboard {
 }
 input type:touchpad {
     natural_scroll enabled
+    tap enabled
     dwt enabled
     scroll_factor 0.5
     click_method button_areas

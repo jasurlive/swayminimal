@@ -5,7 +5,37 @@
 static char *SETTINGS_PATH, *RUN_DIR;
 static JsonNode *CFG;                 // settings.json merged over DEFAULTS
 
-#define BAR_HEIGHT 45   // fixed: waybar/style.css margins and the battery are placed for this height, at the top
+// Bar geometry: nothing is a fixed number of pixels. Every size below follows the bar's text size (T) and
+// icon size (I) from Settings -> Bar; sway scales those logical pixels for each monitor (output scale).
+// GTK3 (waybar) CSS has no flexbox or percentages, so the proportions are worked out here.
+typedef struct {
+    int h, gap, spacing, side, radius;   // bar height, gap above it, between modules, at the ends, corners
+    int ws_font, ws_size, ws_wide, ws_radius, ws_mv, ws_mh;   // workspace buttons (outer = size + 1px border)
+    int pill_mv, pill_ph, cap_mv, cap_ph, cap_radius;   // mode/error pills, media capsule
+    int icon_drop;                       // Symbols Nerd Font glyphs sit this much high: padding-top that lowers them
+} BarGeo;
+
+static BarGeo bar_geo(int T, int I) {
+    BarGeo g;
+    g.h = (int)rint(T * 2.5);
+    g.gap = MAX(2, (int)rint(T * 0.22));
+    g.spacing = (int)rint(T * 0.55);
+    g.side = (int)rint(T * 0.5);
+    g.radius = MAX(3, (int)rint(T * 0.28));
+    g.ws_font = (int)rint(T * 0.8);
+    g.ws_size = (int)rint(I * 1.2);
+    g.ws_wide = (int)rint(I * 2.6);
+    g.ws_radius = MAX(4, (int)rint(I * 0.25));
+    g.ws_mv = MAX(0, (g.h - g.ws_size - 2) / 2);   // the buttons fill the bar's middle, centred
+    g.ws_mh = MAX(2, (int)rint(T / 6.0));
+    g.pill_mv = g.ws_mv;
+    g.pill_ph = (int)rint(T * 0.55);
+    g.cap_mv = (int)rint(g.h * 0.11);
+    g.cap_ph = (int)rint(T * 0.78);
+    g.cap_radius = (int)rint(I * 0.85);
+    g.icon_drop = (int)rint(I * 0.1);
+    return g;
+}
 
 static const char *DEFAULTS_JSON =
     "{\"general\": {\"font\": \"Noto Sans\", \"theme\": \"" THEME_DEFAULT "\"},"
@@ -290,10 +320,18 @@ static void gen_write(const char *name, const char *text) {
 }
 
 // ---------------------------------------------------------------- pieces of the bar's CSS
-static char *battery_css(int bar_h, int icon, int weight) {
-    // CSS-drawn battery: an outline + nub with the percentage inside; pixel-placed for the bar height
-    int h = MAX(12, (int)rint(icon * 0.8)), w = (int)rint(h * 1.8), st = icon >= 16 ? 2 : 1;
-    int nub_w = 2, nub_h = MAX(4, h / 2), y = (bar_h - h) / 2;
+static int text_px(const char *markup, const char *family, int px, int weight);
+
+static char *battery_css(const char *font, int bar_h, int icon, int weight) {
+    // CSS-drawn battery: an outline + nub with the percentage inside; pixel-placed for the bar height,
+    // wide enough for the charging bolt + "100". The label is centred in the bar; padding-top lowers it
+    // half a pixel onto the outline's middle when the outline can't sit on a half pixel (checked on screen).
+    int h = MAX(12, (int)rint(icon * 0.8)), st = icon >= 16 ? 2 : 1;
+    int fs = MAX(9, (int)rint(h * 0.68)), fw = MAX(600, weight);
+    int w = MAX((int)rint(h * 1.8), text_px("\U000f140b100", font, fs, fw) + 2 * st + 4);
+    int nub_w = 2, nub_h = MAX(4, h / 2);
+    int y = (bar_h - h + 1) / 2;   // odd leftover: the extra pixel above, matched by the label's padding-top
+    nub_h += (h - nub_h) % 2;   // same parity as h: the nub sits exactly in the middle
     int rects[5][4] = {{0, y, w, st}, {0, y + h - st, w, st}, {0, y, st, h}, {w - st, y, st, h},
                        {w, y + (h - nub_h) / 2, nub_w, nub_h}};
     GString *pos = g_string_new(NULL), *size = g_string_new(NULL);
@@ -305,8 +343,8 @@ static char *battery_css(int bar_h, int icon, int weight) {
         for (int i = 0; i < 5; i++) g_string_append_printf(s, "%slinear-gradient(%s, %s)", i ? ", " : "", col, col); \
         g_string_append(s, ";\n"); } while (0)
     GString *s = g_string_new("#battery {\n");
-    g_string_append_printf(s, "  min-width: %dpx; padding: 0 %dpx 0 0;\n", w, nub_w + 2);
-    g_string_append_printf(s, "  font-size: %dpx; font-weight: %d;\n", MAX(9, (int)rint(h * 0.68)), MAX(600, weight));
+    g_string_append_printf(s, "  min-width: %dpx; padding: %dpx %dpx 0 0;\n", w, (bar_h - h) % 2, nub_w + 2);
+    g_string_append_printf(s, "  font-size: %dpx; font-weight: %d;\n", fs, fw);
     g_string_append(s, "  background-repeat: no-repeat;\n");
     BLOCK("@on_surface");
     g_string_append_printf(s, "  background-position: %s;\n  background-size: %s;\n}\n", pos->str, size->str);
@@ -343,6 +381,39 @@ static int text_px(const char *markup, const char *family, int px, int weight) {
     return w;
 }
 
+// how far the ink of bar text sits below the middle of its line box (px, unhinted: what any scale shows).
+// GTK centres the line box, so Noto Sans digits read ~0.03em low; the CSS nudges them back up by this.
+static double text_drop(const char *markup, const char *family, int px, int weight) {
+    static PangoContext *ctx;
+    if (!ctx) {
+        ctx = pango_font_map_create_context(pango_cairo_font_map_get_default());
+        cairo_font_options_t *o = cairo_font_options_create();
+        cairo_font_options_set_hint_metrics(o, CAIRO_HINT_METRICS_OFF);
+        cairo_font_options_set_hint_style(o, CAIRO_HINT_STYLE_NONE);
+        pango_cairo_context_set_font_options(ctx, o);
+        cairo_font_options_destroy(o);
+        pango_context_set_round_glyph_positions(ctx, FALSE);
+    }
+    PangoLayout *lay = pango_layout_new(ctx);
+    char *f = g_strdup_printf("%s, Symbols Nerd Font", family);
+    PangoFontDescription *fd = pango_font_description_from_string(f);
+    pango_font_description_set_absolute_size(fd, px * PANGO_SCALE);
+    pango_font_description_set_weight(fd, weight);
+    pango_layout_set_font_description(lay, fd);
+    pango_layout_set_markup(lay, markup, -1);
+    PangoRectangle ink, log;
+    pango_layout_get_extents(lay, &ink, &log);
+    pango_font_description_free(fd);
+    g_free(f);
+    g_object_unref(lay);
+    return ((ink.y + ink.height / 2.0) - (log.y + log.height / 2.0)) / PANGO_SCALE;
+}
+
+// padding-bottom that lifts a centred label's digits onto the bar's middle (each px lifts it by half)
+static int lift_px(const char *family, int px, int weight) {
+    return MAX(0, (int)rint(2 * text_drop("0123456789", family, px, weight)));
+}
+
 // dots per column, bottom up. helpers/media.c steps through these frames (class f0, f1, …) 3 times a second
 // while something plays (a GTK3 CSS animation would wake waybar every display frame). Paused: no timer.
 static const int EQ_FRAMES[4][5] = {{3, 1, 4, 2, 3}, {2, 3, 2, 4, 1}, {4, 2, 3, 1, 2}, {1, 4, 1, 3, 4}};
@@ -357,8 +428,8 @@ static void eq_geometry(int icon_px, int *w, int *h, int *d, int *g) {
 }
 
 // network speed and the media capsule keep one width whatever they show: no jumping bar
-static char *fixed_widths_css(const char *font, int T, int I, int W) {
-    char *pct = g_strdup_printf("<span size='%d%%' rise='-1pt'>\U000f0120</span>  ", (int)rint(100.0 * I / T));
+static char *fixed_widths_css(const char *font, int T, int I, int W, int cap_ph) {
+    char *pct = g_strdup_printf("<span size='%d%%'>\U000f0120</span>  ", (int)rint(100.0 * I / T));
     static const char *vals[] = {"888MB/s", "888kB/s", "888B/s"};   // waybar's {bandwidthDownBytes}
     int net = 0;
     for (int i = 0; i < 3; i++) {
@@ -375,8 +446,8 @@ static char *fixed_widths_css(const char *font, int T, int I, int W) {
     // the equalizer image sits in the left padding (background-image), the title is the label
     g_string_append_printf(s, "#network.speed { min-width: %dpx; font-feature-settings: \"tnum\"; }\n", net + 2);
     g_string_append_printf(s, "#custom-media { min-width: %dpx; padding-left: %dpx; background-image: url(\"%s/media-paused.png\");"
-                           " background-repeat: no-repeat; background-position: 14px center; background-size: %dpx auto; }\n",
-                           media + 2, 14 + w + 8, GEN, w);
+                           " background-repeat: no-repeat; background-position: %dpx center; background-size: %dpx auto; }\n",
+                           media + 2, cap_ph + w + (int)rint(I * 0.4), GEN, cap_ph, w);
     for (int i = 0; i < 4; i++)
         g_string_append_printf(s, "#custom-media.playing.f%d { background-image: url(\"%s/media-playing-%d.png\"); }\n", i, GEN, i);
     return g_string_free(s, FALSE);
@@ -422,93 +493,48 @@ static void media_icons(const Roles *r, int icon_px) {
     }
 }
 
-// The running distribution's logo glyph in Symbols Nerd Font (os-release ID, else ID_LIKE; Tux otherwise)
-static const char *distro_glyph(void) {
-    static const struct { const char *id, *glyph; } LOGOS[] = {
-        {"arch", "\uf303"}, {"debian", "\uf306"}, {"ubuntu", "\uf31b"}, {"fedora", "\uf30a"},
-        {"opensuse", "\uf314"}, {"opensuse-tumbleweed", "\uf314"}, {"opensuse-leap", "\uf314"}, {"suse", "\uf314"},
-    };
-    char *text = NULL;
-    const char *glyph = NULL;
-    if (g_file_get_contents("/etc/os-release", &text, NULL, NULL) || g_file_get_contents("/usr/lib/os-release", &text, NULL, NULL)) {
-        static const char *keys[] = {"ID=", "ID_LIKE="};
-        char **lines = g_strsplit(text, "\n", -1);
-        for (int k = 0; k < 2 && !glyph; k++)
-            for (char **l = lines; *l && !glyph; l++) {
-                if (!g_str_has_prefix(*l, keys[k])) continue;
-                char **ids = g_strsplit_set(*l + strlen(keys[k]), "\"' ", -1);
-                for (char **id = ids; *id && !glyph; id++)
-                    for (size_t i = 0; i < G_N_ELEMENTS(LOGOS) && !glyph; i++)
-                        if (!strcmp(*id, LOGOS[i].id)) glyph = LOGOS[i].glyph;
-                g_strfreev(ids);
-            }
-        g_strfreev(lines);
-        g_free(text);
-    }
-    return glyph ? glyph : "\uf31a";
-}
+// The swayminimal logo (logo.svg in the repo): four tiles split the way the tiling layout splits windows.
+// x, y, width, height, corner radius on a 100 x 100 grid; logo.svg holds the same shapes.
+static const double LOGO_TILES[][5] = {
+    {0, 0, 46, 100, 7}, {54, 0, 46, 46, 7}, {54, 54, 19, 46, 5}, {81, 54, 19, 46, 5},
+};
 
-// The desktop's logo as a PNG (.generated/logo.png, shown by helpers/panels.c at half size, so it stays
-// sharp on scaled screens). Drawn from the distribution's Symbols Nerd Font glyph, minus small separate bits
-// (Arch's trademark sign); one solid colour: the accent blended into the background.
+// The desktop's logo in one solid colour (the accent blended into the background): .generated/logo.png,
+// shown by helpers/panels.c at half size so it stays sharp on scaled screens, and .generated/logo.svg.
 static void distro_logo(const Roles *r) {
-    const int px = 300, w = px + px / 4, h = w;
+    const int px = 240, w = px + px / 4, h = w;
     char col[8];
     mix(col, r->c[R_PRIMARY], r->c[R_WALL_BG], 0.45);
     int c[3];
     hex_rgb(col, c);
     cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
     cairo_t *cr = cairo_create(surf);
-    PangoLayout *lay = pango_cairo_create_layout(cr);
-    PangoFontDescription *fd = pango_font_description_from_string("Symbols Nerd Font");
-    pango_font_description_set_absolute_size(fd, px * PANGO_SCALE);
-    pango_layout_set_font_description(lay, fd);
-    pango_layout_set_text(lay, distro_glyph(), -1);
-    PangoRectangle ink;
-    pango_layout_get_pixel_extents(lay, &ink, NULL);
-    cairo_move_to(cr, -ink.x + (w - ink.width) / 2, -ink.y + (h - ink.height) / 2);
+    cairo_translate(cr, (w - px) / 2.0, (h - px) / 2.0);
+    cairo_scale(cr, px / 100.0, px / 100.0);
+    GString *svg = g_string_new("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"");
+    g_string_append_printf(svg, " fill=\"%s\">\n", col);
+    for (size_t i = 0; i < G_N_ELEMENTS(LOGO_TILES); i++) {
+        const double *t = LOGO_TILES[i];
+        double x = t[0], y = t[1], tw = t[2], th = t[3], rr = t[4];
+        cairo_new_sub_path(cr);
+        cairo_arc(cr, x + tw - rr, y + rr, rr, -G_PI / 2, 0);
+        cairo_arc(cr, x + tw - rr, y + th - rr, rr, 0, G_PI / 2);
+        cairo_arc(cr, x + rr, y + th - rr, rr, G_PI / 2, G_PI);
+        cairo_arc(cr, x + rr, y + rr, rr, G_PI, 3 * G_PI / 2);
+        cairo_close_path(cr);
+        g_string_append_printf(svg, "  <rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" rx=\"%g\"/>\n", x, y, tw, th, rr);
+    }
     cairo_set_source_rgb(cr, c[0] / 255.0, c[1] / 255.0, c[2] / 255.0);
-    pango_cairo_show_layout(cr, lay);
-    pango_font_description_free(fd);
-    g_object_unref(lay);
+    cairo_fill(cr);
     cairo_destroy(cr);
     cairo_surface_flush(surf);
-    // keep the logo's big connected shapes, drop small separate bits (the "TM" sign)
-    int stride = cairo_image_surface_get_stride(surf);
-    unsigned char *buf = cairo_image_surface_get_data(surf);
-    int *comp = g_new0(int, w * h);   // component number + 1 per lit pixel
-    GArray *sizes = g_array_new(FALSE, TRUE, sizeof(int));
-    int *stack = g_new(int, w * h);
-    for (int start = 0; start < w * h; start++) {
-        if (comp[start] || buf[(start / w) * stride + (start % w) * 4 + 3] <= 40) continue;
-        int id = sizes->len + 1, n = 0, sp = 0;
-        stack[sp++] = start;
-        comp[start] = id;
-        while (sp) {
-            int i = stack[--sp], x = i % w, y = i / w;
-            n++;
-            int nb[4] = {x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y ? i - w : -1, y < h - 1 ? i + w : -1};
-            for (int k = 0; k < 4; k++) {
-                int j = nb[k];
-                if (j >= 0 && !comp[j] && buf[(j / w) * stride + (j % w) * 4 + 3] > 40) { comp[j] = id; stack[sp++] = j; }
-            }
-        }
-        g_array_append_val(sizes, n);
-    }
-    int biggest = 0;
-    for (guint i = 0; i < sizes->len; i++) biggest = MAX(biggest, g_array_index(sizes, int, i));
-    for (int i = 0; i < w * h; i++) {
-        if (!comp[i] || g_array_index(sizes, int, comp[i] - 1) >= biggest * 0.05) continue;
-        int x = i % w, y = i / w;   // also clears the soft edge pixels around it
-        for (int yy = MAX(0, y - 2); yy < MIN(h, y + 3); yy++)
-            for (int xx = MAX(0, x - 2); xx < MIN(w, x + 3); xx++) memset(buf + yy * stride + xx * 4, 0, 4);
-    }
-    cairo_surface_mark_dirty(surf);
     write_png("logo.png", surf);
-    g_free(stack);
-    g_free(comp);
-    g_array_free(sizes, TRUE);
     cairo_surface_destroy(surf);
+    g_string_append(svg, "</svg>\n");
+    char *p = g_build_filename(GEN, "logo.svg", NULL);
+    write_if_changed(p, svg->str, svg->len);
+    g_free(p);
+    g_string_free(svg, TRUE);
 }
 
 static char *read_repo(const char *rel) {
@@ -586,9 +612,13 @@ static gboolean render(GError **err) {
     }
     JsonObject *wb = json_node_get_object(wbn);
     json_object_set_string_member(wb, "position", "top");
-    json_object_set_int_member(wb, "height", BAR_HEIGHT);
+    BarGeo G = bar_geo(T, I);
+    json_object_set_int_member(wb, "height", G.h);
     if (json_object_has_member(wb, "margin-bottom")) json_object_remove_member(wb, "margin-bottom");
-    json_object_set_int_member(wb, "margin-top", 4);
+    json_object_set_int_member(wb, "margin-top", G.gap);
+    json_object_set_int_member(wb, "margin-left", G.gap);
+    json_object_set_int_member(wb, "margin-right", G.gap);
+    json_object_set_int_member(wb, "spacing", G.spacing);
     json_object_set_boolean_member(wb, "start_hidden", cfg_bool("bar", "hidden"));
     GPtrArray *cols[3] = {g_ptr_array_new(), g_ptr_array_new(), g_ptr_array_new()};
     g_ptr_array_add(cols[2], (char *)"custom/errors");   // always there; empty (hidden) unless something failed
@@ -605,7 +635,8 @@ static gboolean render(GError **err) {
     JsonNode *clk = json_object_get_member(wb, "clock");
     if (clk && JSON_NODE_HOLDS_OBJECT(clk))
         json_object_set_string_member(json_node_get_object(clk), "format", h24 ? "{:%H:%M}" : "{:%I:%M %p}");
-    char *span = g_strdup_printf("<span size='%d%%' rise='-1pt'>", (int)rint(100.0 * I / T));
+    // no rise: it grows the line box too and GTK re-centres it; icons are lowered with CSS (icon_drop)
+    char *span = g_strdup_printf("<span size='%d%%'>", (int)rint(100.0 * I / T));
     GRegex *sre = g_regex_new("<span size='\\d+%'(?: rise='[^']*')?>", 0, 0, NULL);
     resize_spans(wbn, sre, span);
     g_regex_unref(sre);
@@ -619,18 +650,35 @@ static gboolean render(GError **err) {
     g_free(wjs);
     json_node_unref(wbn);
 
-    char *pal = palette_css(th), *style = themed_css("waybar/style.css", th), *bat = battery_css(BAR_HEIGHT, I, W);
-    char *fixed = fixed_widths_css(font, T, I, W);
+    char *pal = palette_css(th), *style = themed_css("waybar/style.css", th), *bat = battery_css(font, G.h, I, W);
+    char *fixed = fixed_widths_css(font, T, I, W, G.cap_ph);
+    int ws_lift = lift_px(font, G.ws_font, W);
     char *wcss = g_strdup_printf(
         "%s%s* { font-family: \"%s\", \"Symbols Nerd Font\"; font-size: %dpx; font-weight: %d; }\n"
-        "window#waybar { background: @surface; }\n"
+        "window#waybar { background: @surface; border-radius: %dpx; }\n"
+        ".modules-left { margin-left: %dpx; }\n.modules-right { margin-right: %dpx; }\n"
         "#clock { font-size: %dpx; font-weight: %d; }\n"
         "#custom-notification { font-size: %dpx; }\n"
-        "#workspaces button { font-size: %dpx; font-weight: %d; min-width: %dpx; min-height: %dpx; border-radius: %dpx; }\n"
+        // icon-only modules: the glyphs sit high in their line box
+        "#custom-notification, #network.wifi, #pulseaudio, #bluetooth { padding-top: %dpx; }\n"
+        // the label too: `*` above matches it directly, so it would not inherit the button's size (the numbers
+        // came out at the text size and made the buttons, and so the bar, taller than its height)
+        "#workspaces button, #workspaces button label, #mode { font-size: %dpx; font-weight: %d; }\n"
+        "#workspaces button { min-width: %dpx; min-height: %dpx; border-radius: %dpx; margin: %dpx %dpx; padding: 0; }\n"
         "#workspaces button.visible { min-width: %dpx; }\n"
-        "#custom-media { border-radius: %dpx; }\n%s%s",
-        pal, style, font, T, W, C, W, I, (int)rint(T * 0.8), W, (int)rint(I * 1.2), (int)rint(I * 1.2),
-        MAX(4, (int)rint(I * 0.25)), (int)rint(I * 2.6), (int)rint(I * 0.85), bat, fixed);
+        "#mode { margin: %dpx %dpx; padding: 0 %dpx %dpx; border-radius: %dpx; }\n"
+        "#custom-media { border-radius: %dpx; margin: %dpx 0; padding-right: %dpx; }\n"
+        "#custom-errors { border-radius: %dpx; margin: %dpx %dpx; padding: 0 %dpx; }\n"
+        // text sits on the bar's middle line, the same as the icons (see text_drop)
+        "#clock { padding-bottom: %dpx; }\n"
+        "#workspaces button label { padding-bottom: %dpx; }\n"
+        "#network.speed, #custom-media { padding-bottom: %dpx; }\n%s%s",
+        pal, style, font, T, W, G.radius, G.side, G.side, C, W, I, G.icon_drop,
+        G.ws_font, W, G.ws_size, G.ws_size, G.ws_radius, G.ws_mv, G.ws_mh, G.ws_wide,
+        G.pill_mv, G.ws_mh, G.pill_ph, ws_lift, G.ws_radius,
+        G.cap_radius, G.cap_mv, G.cap_ph,
+        G.ws_radius, G.cap_mv, G.ws_mh, G.pill_ph,
+        lift_px(font, C, W), ws_lift, lift_px(font, T, W), bat, fixed);
     gen_write("waybar.css", wcss);
     g_free(wcss); g_free(style); g_free(bat); g_free(fixed);
 
@@ -638,10 +686,10 @@ static gboolean render(GError **err) {
     int parts = 0, width = 0;
     if (cfg_bool("bar.widgets", "date")) { width += text_px(clock_on ? "88.88 Wed |" : "88.88 Wed", font, T, W); parts++; }
     if (clock_on) { width += text_px(h24 ? "88:88" : "88:88 PM", font, C, W); parts++; }
-    width += 10 * MAX(0, parts - 1);   // waybar config "spacing"
+    width += G.spacing * MAX(0, parts - 1);   // waybar config "spacing"
     // bar hidden: no strip at all (width 0 = panels.c makes none), or clicks there would open the calendar
-    char *zone = g_strdup_printf("{\"position\": \"top\", \"height\": %d, \"margin\": 4, \"width\": %d, \"offset\": 0}\n",
-                                 BAR_HEIGHT, parts && !cfg_bool("bar", "hidden") ? width + 24 : 0);
+    char *zone = g_strdup_printf("{\"position\": \"top\", \"height\": %d, \"margin\": %d, \"width\": %d, \"offset\": 0}\n",
+                                 G.h, G.gap, parts && !cfg_bool("bar", "hidden") ? width + 2 * G.spacing + 4 : 0);
     gen_write("clock_zone.json", zone);
     g_free(zone);
 
