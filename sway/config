@@ -1,0 +1,74 @@
+# swayminimal sway config (installed to ~/.config/sway by install.sh).
+# Everything here is yours to edit; install.sh only rewrites it with --reset-sway.
+# Shortcuts live in ./keybinds (Settings -> Keybinds, Super+H). Window colours: Settings -> General.
+
+set $hm ~/.local/share/swayminimal
+
+# ── Monitors ─────────────────────────────────────────────────────────────
+# Every monitor at its preferred mode, placed automatically, scaled 1.25 (1080p laptops look right).
+# For a fixed layout use nwg-displays (Settings -> System -> Displays): it writes ./outputs.
+output * scale 1.25
+include ~/.config/sway/outputs
+
+# ── Input ────────────────────────────────────────────────────────────────
+input type:keyboard {
+    xkb_layout us
+    xkb_numlock enabled
+    repeat_delay 250
+    repeat_rate 35
+}
+input type:touchpad {
+    natural_scroll enabled
+    dwt enabled
+    scroll_factor 0.5
+    click_method button_areas
+}
+focus_follows_mouse yes
+seat * xcursor_theme Adwaita 24
+
+# ── Look: no gaps, 1 px borders, square corners (sway has no animations, blur or shadows) ──
+default_border pixel 1
+default_floating_border pixel 1
+gaps inner 0
+gaps outer 0
+titlebar_padding 6 3
+font pango:Noto Sans 11
+# window colours, from Settings -> General -> Theme (the desktop itself is drawn by swayminimal's panels)
+include $hm/.generated/sway-theme
+
+# ── Windows ──────────────────────────────────────────────────────────────
+for_window [app_id="^org\.pulseaudio\.pavucontrol$"] floating enable, resize set 1100 620
+for_window [app_id="^blueman-manager$"] floating enable, resize set 700 450
+for_window [app_id="^nwg-displays$"] floating enable
+for_window [app_id="^polkit-gnome-authentication-agent-1$"] floating enable
+for_window [title="^File Operation Progress$"] floating enable, resize set 600 50
+for_window [title="^(Open File|Save File|All Files)$"] floating enable, resize set 900 600, move position center
+for_window [title="^[Pp]icture[- ]?[Ii]n[- ]?[Pp]icture"] floating enable, sticky enable, resize set 25 ppt 25 ppt, move position 73 ppt 72 ppt
+# swayminimal: Settings (sized and centred by the panels program) and the launcher's "rm NAME" terminal
+for_window [app_id="^dev\.swayminimal\.Panels$"] floating enable
+for_window [app_id="^swayminimal-remove$"] floating enable, resize set 820 520, move position center
+
+# ── Gestures (touchpad) ──────────────────────────────────────────────────
+bindgesture swipe:3:left workspace next
+bindgesture swipe:3:right workspace prev
+bindgesture pinch:3:inward floating disable
+bindgesture pinch:3:outward floating enable
+
+# ── Resize mode (Super+X): arrows resize, Enter or Esc leave ──────────────
+mode "resize" {
+    bindsym Left resize shrink width 30 px
+    bindsym Right resize grow width 30 px
+    bindsym Up resize shrink height 30 px
+    bindsym Down resize grow height 30 px
+    bindsym Return mode default
+    bindsym Escape mode default
+}
+
+include ~/.config/sway/keybinds
+
+# ── Startup (exec runs once per session, not on reload) ───────────────────
+exec dbus-update-activation-environment --systemd --all
+exec gnome-keyring-daemon --start --components=secrets
+exec gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark
+exec gsettings set org.gnome.desktop.interface cursor-theme Adwaita
+exec $hm/bin/swayminimal start

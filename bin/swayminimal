@@ -1,0 +1,359 @@
+#!/usr/bin/env bash
+# swayminimal: run the swayminimal shell inside the running sway. Commands: see usage() below.
+set -uo pipefail
+# never pass a GTK4 LD_PRELOAD on to waybar (GTK3): it crashes at start
+unset LD_PRELOAD
+
+DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+RUN="${XDG_RUNTIME_DIR:-/tmp}/swayminimal"
+GEN="$DIR/.generated"   # rendered from settings.json by swayminimal-settings --apply (helpers/panels.c)
+GOOD="$GEN/good"        # last config each component ran on without crashing
+ERR="$RUN/errors"       # ERR/NAME: why a component failed; the bar shows a red pill, Settings a red banner
+export PATH="$DIR/bin:$PATH" SWAYMINIMAL_DIR="$DIR"
+
+# panels: helpers/panels.c, everything on screen but the bar: popups, control center, notifications, OSD
+COMPONENTS=(waybar panels)
+declare -A LOG=([waybar]=waybar [panels]=panels)
+declare -A NAME=([waybar]="Bar" [panels]="Popups, notifications and OSD")
+declare -A CONF=([waybar]="waybar.json waybar.css")
+declare -A FIX=([waybar]="Check Settings → Bar, or waybar/config.jsonc and waybar/style.css."
+                [panels]="Check helpers/panels.c and helpers/panels/ (build log: $RUN/helpers-build.log).")
+
+usage() {
+  cat <<'EOF'
+usage: swayminimal <command>
+
+  start      start the shell
+  stop       stop it
+  restart    reload after editing configs
+  respawn    restart one part: waybar | panels
+  status     what's running and its memory
+  build      rebuild the C helpers
+EOF
+}
+
+# previous log kept as NAME.log.1 so a crash reason survives the restart
+spawn() { local name=$1; shift; [[ -s $RUN/$name.log ]] && mv -f "$RUN/$name.log" "$RUN/$name.log.1"
+          ( unlock_fd; exec setsid -f "$@" >"$RUN/$name.log" 2>&1 </dev/null ); }
+# started programs must not inherit the respawn lock (see with_lock), or it is never released
+unlock_fd() { [[ ${LOCKFD:-} ]] && eval "exec ${LOCKFD}>&-"; return 0; }
+
+# desktop notification, only when a notification daemon (normally ours, helpers/panels.c) is running:
+# never D-Bus-activate another one
+notify() {  # urgency title body
+  busctl --user list 2>/dev/null | grep -q "^org.freedesktop.Notifications " || { echo "swayminimal: $2: $3" >&2; return; }
+  local u; [[ $1 == critical ]] && u=2 || u=1
+  busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications \
+    Notify susssasa{sv}i swayminimal 0 dialog-warning "$2" "$3" 0 1 urgency y "$u" -1 >/dev/null 2>&1
+}
+
+# rendered config file to start NAME with: the last working copy while NAME is in fallback
+cfg() { local c=$1 f=$2; [[ -e $RUN/fallback/$c && -f $GOOD/$f ]] && echo "$GOOD/$f" || echo "$GEN/$f"; }
+
+set_error() {   # NAME message: remember the failure and refresh the bar's error pill
+  mkdir -p "$ERR"; printf '%s\n' "$2" >"$ERR/$1"; pkill -RTMIN+9 -x waybar
+}
+clear_error() { [[ -e $ERR/$1 ]] && { rm -f "$ERR/$1"; pkill -RTMIN+9 -x waybar; }; return 0; }
+
+start_one() {   # start a single component (not running already)
+  case $1 in
+    waybar)
+      spawn waybar waybar -c "$(cfg waybar waybar.json)" -s "$(cfg waybar waybar.css)" ;;
+    panels)
+      build_report   # respawn after an edit runs the new code (nothing to do when it is up to date)
+      if [[ ! -x $GEN/bin/panels ]]; then
+        notify critical "Popups, notifications and OSD unavailable" \
+          "Building helpers/panels.c failed (needs gcc, gtk4 and gtk4-layer-shell). Details: $RUN/helpers-build.log"
+        return 1
+      fi
+      spawn panels "$GEN/bin/panels"
+      # wait for it on the bus: notifications sent before that would get no daemon
+      for _ in $(seq 30); do busctl --user list 2>/dev/null | grep -q "^dev.swayminimal.Panels " && break; sleep 0.1; done ;;
+    *) echo "swayminimal: unknown component $1" >&2; return 2 ;;
+  esac
+}
+
+stop_one() {
+  pkill -x "$1"
+  for _ in $(seq 20); do pgrep -x "$1" >/dev/null || break; sleep 0.05; done
+}
+
+# small C helpers (helpers/*.c -> .generated/bin/), rebuilt when any source under helpers/ is newer
+# (they #include helpers/NAME/*.c and share helpers/panels/mpris.c, helpers/lock/). A first line
+# "// pkg-config: lib ..." adds those libraries (the GTK bar popups, helpers/panels.c). gcc is required
+# (packages.txt): there are no script fallbacks for the popups or the watchdog's waitpids.
+# A -lNAME word there links a library that has no pkg-config file everywhere (PAM).
+# Fails when any helper fails to build: its old binary (if any) stays, so callers that only need one to
+# exist go on with it.
+build_helpers() {
+  local src out libs flags pcs lib rc=0
+  mkdir -p "$GEN/bin"
+  for src in "$DIR"/helpers/*.c; do
+    out="$GEN/bin/$(basename "$src" .c)"
+    [[ -e $out && -z $(find "$DIR/helpers" -name '*.c' -newer "$out" -print -quit) ]] && continue
+    flags=()
+    read -r libs < "$src"
+    if [[ $libs == "// pkg-config: "* ]]; then
+      pcs=()
+      for lib in ${libs#// pkg-config: }; do [[ $lib == -l* ]] && flags+=("$lib") || pcs+=("$lib"); done
+      flags+=($(pkg-config --cflags --libs "${pcs[@]}" 2>>"$RUN/helpers-build.log") -lm) || { rc=1; continue; }
+    fi
+    gcc -O2 -Wall -Wextra -o "$out.tmp" "$src" "${flags[@]}" 2>>"$RUN/helpers-build.log" && mv -f "$out.tmp" "$out" \
+      || { rm -f "$out.tmp"; rc=1; }
+  done
+  return $rc
+}
+
+# build_helpers, with a failure on the bar's red error pill. Its own error name: the watchdog clears
+# errors/panels once panels has run 5 s, and a stale binary runs fine.
+build_report() {
+  if build_helpers; then clear_error build
+  else set_error build "building the C helpers failed, running the last built version: $RUN/helpers-build.log"; fi
+}
+
+# bar popups (calendar, battery, network, Wi-Fi list, system) + clock click strip: helpers/panels.c, resident
+panels_quit() {
+  busctl --user call dev.swayminimal.Panels /dev/swayminimal/Panels org.gtk.Actions Activate 'sava{sv}' quit 0 0 >/dev/null 2>&1
+  for _ in $(seq 20); do pgrep -f "^$GEN/bin/panels" >/dev/null || break; sleep 0.05; done
+}
+
+restart_one() { stop_one "$1"; start_one "$1"; }
+ensure_one() { pgrep -x "$1" >/dev/null && return 1; start_one "$1"; }
+
+# one component at a time: settings reloads and the watchdog never start it twice
+with_lock() {
+  local name=$1 rc; shift
+  exec {LOCKFD}>"$RUN/$name.lock"; flock "$LOCKFD"
+  "$@"; rc=$?
+  exec {LOCKFD}>&-; LOCKFD=""
+  return $rc
+}
+
+# last meaningful error line of a component's log (skips GTK theme noise)
+why() {
+  local f="$RUN/${LOG[$1]}.log" line sig
+  sig=$(coredumpctl --no-pager -q list --since=-30s "$(command -v "$1")" 2>/dev/null | awk '$(NF-3) ~ /^SIG/ {s=$(NF-3)} END {print s}')
+  line=$(grep -aiE 'error|critical|fail|panic|abort|segmentation|invalid|unknown|cannot|not found' "$f" 2>/dev/null \
+         | grep -viE 'Theme parser error|DispatchNotifier|gtk_icon_theme_lookup' | tail -2 \
+         | sed -E 's/^\[[^]]*\] *//; s/^\([^)]*\): *//; s/^ +//' | paste -sd' ' | cut -c1-240)
+  if [[ $sig == SIG* ]]; then echo "crashed ($sig)${line:+. Last error: $line}"
+  elif [[ $line ]]; then echo "$line"
+  else echo "exited without an error message"; fi
+}
+
+# config of NAME differs from its last working copy (so falling back to that copy can help)
+config_changed() {
+  local f; for f in ${CONF[$1]:-}; do [[ -f $GOOD/$f ]] && ! cmp -s "$GEN/$f" "$GOOD/$f" && return 0; done; return 1
+}
+
+# NAME runs on a config it hasn't proven yet (new settings, or it had an error): mark_good still has work
+unproven() {
+  local c=$1 f
+  [[ -e $RUN/fallback/$c ]] && return 1
+  [[ -e $ERR/$c ]] && return 0
+  for f in ${CONF[$c]:-}; do [[ $GEN/$f -nt $GOOD/$f ]] && return 0; done
+  return 1
+}
+
+# NAME has run 5 s on the current config: keep that config as the last working one, clear its error
+mark_good() {
+  local c=$1 pid=$2 f
+  unproven "$c" || return
+  local up; up=$(ps -o etimes= -p "$pid" 2>/dev/null) || return
+  (( ${up:-0} >= 5 )) || return
+  mkdir -p "$GOOD"; for f in ${CONF[$c]:-}; do cp -p "$GEN/$f" "$GOOD/$f"; done
+  clear_error "$c"
+}
+
+# watchdog: restart dead components and say why. A component that dies on new settings goes back to its
+# last working config (the rest of the shell is untouched) and shows a red error in the bar and Settings;
+# one that keeps dying anyway is left stopped, with the reason and what to fix.
+# Event-driven: between rounds it blocks in waitpids (helpers/waitpids.c) until a component exits, so it
+# costs nothing while everything runs. It wakes on a timer only while something needs a second look.
+watchdog() {
+  declare -A hits gave pid
+  local now c reason pat t again waiter="$GEN/bin/waitpids"
+  pat="$(IFS='|'; echo "${COMPONENTS[*]}")"
+  while [[ -e $RUN/active ]]; do
+    now=$EPOCHSECONDS
+    pid=() again=""
+    while read -r p n; do pid[$n]=$p; done < <(pgrep -x -l "$pat")   # one process scan per round
+    for c in "${COMPONENTS[@]}"; do
+      if [[ ${pid[$c]:-} ]]; then gave[$c]=""; mark_good "$c" "${pid[$c]}"; continue; fi
+      [[ ${gave[$c]:-} ]] && continue
+      again=1
+      # being restarted right now (Settings applying new values holds its lock): not a crash
+      flock -n "$RUN/$c.lock" true 2>/dev/null || continue
+      reason=$(why "$c")
+      if [[ ! -e $RUN/fallback/$c ]] && config_changed "$c"; then
+        mkdir -p "$RUN/fallback"; touch "$RUN/fallback/$c"
+        set_error "$c" "$reason — running on your last working settings"
+        with_lock "$c" ensure_one "$c"
+        notify critical "${NAME[$c]} failed on the new settings" \
+          "$reason
+Went back to the last working settings; the rest of swayminimal is unaffected. ${FIX[$c]}"
+        continue
+      fi
+      local recent=() t0
+      for t0 in ${hits[$c]:-}; do (( now - t0 < 60 )) && recent+=("$t0"); done
+      recent+=("$now"); hits[$c]="${recent[*]}"
+      if (( ${#recent[@]} >= 3 )); then
+        gave[$c]=1
+        set_error "$c" "$reason — stopped after 3 crashes"
+        notify critical "${NAME[$c]} keeps crashing, stopped restarting it" \
+          "$reason
+${FIX[$c]}
+Log: $RUN/${LOG[$c]}.log — after fixing run: swayminimal restart"
+        continue
+      fi
+      with_lock "$c" ensure_one "$c" || continue   # 1 = someone restarted it meanwhile
+      sleep 1
+      if pgrep -x "$c" >/dev/null; then
+        notify normal "${NAME[$c]} stopped, restarted it" "$reason"
+      fi
+    done
+    if [[ $again || ${#pid[@]} -eq 0 ]]; then sleep 3; continue; fi   # something changed: look again soon
+    t=-1
+    for c in "${!pid[@]}"; do unproven "$c" && t=6000; done     # mark_good needs a look after 5 s of uptime
+    for c in "${!gave[@]}"; do [[ ${gave[$c]} ]] && t=30000; done  # notice a stopped one restarted by hand
+    "$waiter" "$t" "${pid[@]}" || [[ $? == 1 ]] || sleep 3       # 2 = error (or not built): don't spin
+    sleep 1   # an exit is often a restart in progress (Settings applying new values): let it finish
+  done
+}
+
+stop_components() {
+  # nothing of ours running (fresh login): skip ~20 pkill/pgrep scans and the settle sleep (~1 s)
+  pgrep -x "$(IFS='|'; echo "${COMPONENTS[*]}|waitpids")" >/dev/null \
+    || pgrep -f "$DIR/bin/swayminimal watchdog" >/dev/null \
+    || { [[ -f $RUN/caffeine.pid ]] && kill "$(cat "$RUN/caffeine.pid")" 2>/dev/null; rm -f "$RUN/caffeine.pid"; return 0; }
+  pkill -f "$DIR/bin/swayminimal watchdog"; pkill -f "$GEN/bin/waitpids"
+  for c in "${COMPONENTS[@]}"; do stop_one "$c"; done
+  [[ -f $RUN/caffeine.pid ]] && kill "$(cat "$RUN/caffeine.pid")" 2>/dev/null; rm -f "$RUN/caffeine.pid"
+  sleep 0.3
+}
+
+start_components() {
+  local err stamp="$GEN/.applied"
+  build_report   # first: the render below is helpers/panels.c (panels --apply)
+  # re-render only when settings.json or a repo config changed since the last render.
+  # SWAYMINIMAL_FORCE_APPLY=1 renders anyway.
+  if [[ ${SWAYMINIMAL_FORCE_APPLY:-} || ! -f $stamp ]] \
+     || [[ $(find "$DIR" \( -path "$GEN" -o -path "$DIR/.git" \) -prune -o -newer "$stamp" -print -quit 2>/dev/null) ]]; then
+    if err=$("$GEN/bin/panels" --apply 2>&1); then touch "$stamp"
+    else RENDER_ERR=${err##*$'\n'}; rm -f "$stamp"; fi   # reported once panels is up
+  fi
+  # helpers/panels.c is the notification daemon: if swaync is still installed, keep its user unit masked so
+  # D-Bus can't start it whenever a notification arrives while panels restarts (undo: systemctl --user unmask swaync.service)
+  [[ -e /usr/lib/systemd/user/swaync.service && $(systemctl --user is-enabled swaync.service 2>/dev/null) != masked ]] \
+    && systemctl --user mask -q swaync.service
+  # panels first: it owns the notification bus name and writes the state the bar's bell shows
+  start_one panels
+  start_one waybar
+  polkit_agent
+  if [[ ${RENDER_ERR:-} ]]; then set_error settings "Settings could not be applied: $RENDER_ERR"; else clear_error settings; fi
+  [[ ${RENDER_ERR:-} ]] && notify critical "swayminimal: settings could not be applied" \
+    "$RENDER_ERR
+Using the last working files. Check settings.json (or reopen Settings and change the value back)."
+  setsid -f "$DIR/bin/swayminimal" watchdog >"$RUN/watchdog.log" 2>&1 </dev/null
+}
+
+# the polkit agent (password prompts for system actions): polkit-gnome, installed in a different place per
+# distribution
+polkit_agent() {
+  pgrep -f polkit-gnome-authentication-agent-1 >/dev/null && return
+  local a
+  for a in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/polkit-gnome-authentication-agent-1 \
+           /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 /usr/libexec/polkit-gnome/polkit-gnome-authentication-agent-1; do
+    [[ -x $a ]] && { spawn polkit "$a"; return; }
+  done
+}
+
+# Settings → Startup: user commands, once per sway session, so swayminimal restart / stop+start never
+# launch them twice. The marker holds the sway instance it ran in ($SWAYSOCK has sway's pid): XDG_RUNTIME_DIR is NOT cleared on
+# logout while the user's systemd manager lives on (quick re-login), so a bare "done" file would survive
+# a log out / log in and skip the commands.
+run_startup() {
+  local sig=${SWAYSOCK:-no-sway}
+  [[ $(cat "$RUN/startup.done" 2>/dev/null) == "$sig" ]] && return
+  printf '%s\n' "$sig" >"$RUN/startup.done"
+  # Bluetooth is off at every login (install.sh also sets AutoEnable=false); swayminimal restart keeps
+  # whatever you switched on. In the background: bluetoothd can take a moment to start.
+  ( unlock_fd; "$DIR/bin/swayminimal-msg" bluetooth off ) >/dev/null 2>&1 </dev/null &
+  disown
+  local cmd
+  while IFS= read -r cmd; do
+    [[ $cmd ]] || continue
+    echo "[$(date +%T)] $cmd" >>"$RUN/startup.log"
+    ( cd "$HOME" && setsid -f sh -c "$cmd" >>"$RUN/startup.log" 2>&1 </dev/null )
+  done < "$GEN/startup" 2>/dev/null
+}
+
+case ${1:-} in
+  start)
+    mkdir -p "$RUN"; touch "$RUN/active"; rm -rf "$RUN/fallback" "$ERR"
+    stop_components; start_components
+    run_startup
+    echo "swayminimal started (logs: $RUN)"
+    ;;
+  stop)
+    rm -f "$RUN/active"
+    stop_components
+    panels_quit
+    echo "swayminimal stopped"
+    ;;
+  restart)
+    [[ -e $RUN/active ]] || { echo "swayminimal is not active"; exit 1; }
+    # build BEFORE quitting panels: a keybind (swayminimal-msg) during the ~2 s compile would start the old
+    # binary, and the new one then just hands off to that running instance
+    build_report
+    panels_quit                    # rebuilt from helpers/panels.c if it changed, then started again
+    rm -rf "$RUN/fallback" "$ERR"
+    stop_components; start_components; echo "swayminimal restarted"
+    ;;
+  respawn)
+    [[ -e $RUN/active ]] || exit 0
+    c=${2:-}; [[ -n ${LOG[$c]:-} ]] || { echo "usage: swayminimal respawn ${COMPONENTS[*]}"; exit 2; }
+    rm -f "$RUN/fallback/$c"; clear_error "$c"   # new settings: try them (the watchdog falls back if they fail)
+    with_lock "$c" restart_one "$c"
+    ;;
+  watchdog) watchdog ;;
+  build)
+    mkdir -p "$RUN"
+    build_helpers || { echo "building the C helpers failed: $RUN/helpers-build.log" >&2; exit 1; }
+    ;;
+  status)
+    [[ -e $RUN/active ]] && echo "swayminimal: active" || echo "swayminimal: stopped"
+    # every process swayminimal runs, with its PSS (/proc/PID/smaps_rollup): shared pages such as the GTK
+    # libraries are split between the processes using them, so the total is honest (RSS counts them in each)
+    rows=(
+      "waybar|-x waybar" "panels|-f ^$GEN/bin/panels"
+      "watchdog|-f $DIR/bin/swayminimal watchdog"
+      "media|-f ^$GEN/bin/media" "waitpids|-f ^$GEN/bin/waitpids"
+    )
+    total=0 procs=0
+    printf '  %-15s %-8s %8s\n' component state PSS
+    for r in "${rows[@]}"; do
+      c=${r%%|*}; read -r how pat <<<"${r#*|}"
+      mapfile -t pids < <(pgrep "$how" "$pat")
+      kb=0; for p in "${pids[@]}"; do v=$(awk '/^Pss:/{print $2}' "/proc/$p/smaps_rollup" 2>/dev/null) && kb=$(( kb + ${v:-0} )); done
+      if (( ${#pids[@]} )); then state=running; mem=$(awk -v k="$kb" 'BEGIN{printf "%.1f MB", k/1024}')
+      else state=-; mem=; fi
+      (( total += kb, procs += ${#pids[@]} ))
+      printf '  %-15s %-8s %8s%s\n' "$c" "$state" "$mem" "$([[ -e $RUN/fallback/$c ]] && echo ' (last working settings)')"
+    done
+    printf '  %-15s %-8s %8s\n' total "$procs proc" "$(awk -v k="$total" 'BEGIN{printf "%.1f MB", k/1024}')"
+    for f in "$ERR"/*; do [[ -f $f ]] && printf 'error %s: %s\n' "${f##*/}" "$(<"$f")"; done
+    # what's needed is checked here and by install.sh, not at every login: programs with command -v,
+    # libraries with pkg-config (no package manager involved)
+    . "$DIR/scripts/distro.sh"
+    mapfile -t miss < <(missing_needs)
+    if (( ${#miss[@]} )); then
+      printf 'missing: %s\n' "${miss[*]}"
+      if [[ $DISTRO ]]; then echo "  run $DIR/install.sh again: it installs only what is missing, upgrading nothing"
+      else echo "  install them with your package manager"; fi
+    fi
+    exit 0
+    ;;
+  ""|help|-h|--help) usage ;;
+  *) echo "swayminimal: unknown command '$1'" >&2; usage >&2; exit 1 ;;
+esac

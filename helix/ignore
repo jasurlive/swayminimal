@@ -1,0 +1,35 @@
+# ~/.config/helix/ignore — global ignore list for Helix (gitignore syntax)
+# Applies to the file picker (Ctrl+P), file explorer (Ctrl+E) and global search.
+# Symlink: ln -sf ~/www/jasurlive/linux/helix/ignore ~/.config/helix/ignore
+# To un-ignore something in one project, add "!pattern" to that project's .ignore
+
+# VCS
+.git/
+
+# JavaScript / Node
+node_modules/
+.next/
+.nuxt/
+.svelte-kit/
+.turbo/
+.parcel-cache/
+dist/
+build/
+coverage/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+*.egg-info/
+
+# Rust / Go / misc
+target/
+vendor/
+.cache/
+.idea/
+.vscode/

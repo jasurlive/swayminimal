@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# swayminimal-greeter install|uninstall|status: the lock screen as the login screen on tty1
+# (greetd + a bare sway + helpers/greeter.c). Needs root: sudo swayminimal-greeter install
+# Colours and font follow your theme (Settings rewrites the login screen's lock.css). Re-run after editing
+# helpers/greeter.c or helpers/lock/.
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+DEST=/usr/local/share/swayminimal-greeter STATE=/var/cache/swayminimal-greeter
+CONF=/etc/greetd/config.toml BAK=/etc/greetd/config.toml.pre-swayminimal-greeter
+OWNER=${SUDO_USER:-$(stat -c %U "$DIR")}
+OWNER_HOME=$(getent passwd "$OWNER" | cut -d: -f6)
+
+# the keyboard layout from your sway config, so the password types the same as in the session
+layout() {
+  local l
+  l=$(awk '$1 == "xkb_layout" { print $2; exit }' "$OWNER_HOME/.config/sway/config" "$DIR/sway/config" 2>/dev/null)
+  echo "${l:-us}"
+}
+
+install_greeter() {
+  [[ $EUID == 0 ]] || { echo "run with sudo"; exit 1; }
+  local b u guser=""
+  for b in greetd sway; do command -v $b >/dev/null || { echo "$b is not installed (install.sh installs it)"; exit 1; }; done
+  # the greetd package names its user greeter (Arch, Fedora, openSUSE) or _greetd (Debian, Ubuntu)
+  for u in greeter _greetd; do id "$u" >/dev/null 2>&1 && { guser=$u; break; }; done
+  [[ $guser ]] || { echo "no greeter user (comes with the greetd package)"; exit 1; }
+
+  sudo -u "$OWNER" "$DIR/bin/swayminimal" build >/dev/null || { echo "building helpers/greeter.c failed"; exit 1; }
+  install -d -m 755 "$DEST"
+  install -m 755 "$DIR/.generated/bin/greeter" "$DEST/greeter"
+  local css="$DIR/.generated/lock.css"; [[ -f $css ]] || css="$DIR/helpers/lock/lock.css"
+  # owned by you: Settings rewrites it on every theme change, so the login screen follows the theme
+  install -m 644 -o "$OWNER" "$css" "$DEST/lock.css"
+  install -d -m 755 -o "$guser" -g "$(id -gn "$guser")" "$STATE"
+  [[ -s $STATE/last-user ]] || { echo "$OWNER" > "$STATE/last-user"; chown "$guser": "$STATE/last-user"; }
+  # the session greetd starts after login (helpers/greeter.c asks for it by name)
+  ln -sf "$DIR/bin/swayminimal-session" /usr/local/bin/swayminimal-session
+
+  printf '%s\n' \
+    "# swayminimal login screen: a bare sway that shows the greeter and exits with it (bin/swayminimal-greeter)" \
+    "input type:keyboard {" \
+    "    xkb_layout $(layout)" \
+    "    xkb_numlock enabled" \
+    "}" \
+    "seat * hide_cursor 3000" \
+    "default_border none" \
+    "for_window [app_id=\"^dev\\.swayminimal\\.Greeter\$\"] fullscreen enable" \
+    "exec \"$DEST/greeter; swaymsg exit\"" > "$DEST/sway.conf"
+  printf '%s\n' "#!/bin/sh" "# started by greetd as the greeter user" \
+    "export XDG_CACHE_HOME=$STATE" "exec sway --unsupported-gpu -c $DEST/sway.conf" > "$DEST/run"
+  chmod 755 "$DEST/run"
+
+  [[ -f $BAK || ! -f $CONF ]] || cp -p "$CONF" "$BAK"
+  printf '%s\n' \
+    "# swayminimal: greetd shows the swayminimal login screen (the lock screen look) on tty1." \
+    "# Installed by: sudo swayminimal-greeter install   (undo: sudo swayminimal-greeter uninstall)" \
+    "[terminal]" "vt = 1" "" "[default_session]" "command = \"$DEST/run\"" "user = \"$guser\"" > "$CONF"
+  chmod 644 "$CONF"
+  systemctl enable greetd.service
+  echo "greeter installed: tty1 shows it from the next boot (or now: sudo systemctl restart greetd, ends this session)."
+  echo "undo: sudo $0 uninstall"
+}
+
+case ${1:-status} in
+  install) install_greeter ;;
+  uninstall)
+    [[ $EUID == 0 ]] || { echo "run with sudo"; exit 1; }
+    systemctl disable greetd.service 2>/dev/null || true
+    if [[ -f $BAK ]]; then mv "$BAK" "$CONF"; fi
+    rm -rf "$DEST" "$STATE"
+    if [[ -L /usr/local/bin/swayminimal-session ]]; then rm -f /usr/local/bin/swayminimal-session; fi
+    echo "greeter removed: tty1 is the TTY login again from the next boot." ;;
+  status)
+    if [[ -x $DEST/greeter ]] && grep -qs "$DEST/run" "$CONF"; then echo "greeter: installed"; else echo "greeter: not installed"; fi
+    systemctl is-enabled greetd.service 2>/dev/null | sed 's/^/greetd: /' || true ;;
+  *) echo "usage: $0 install|uninstall|status"; exit 2 ;;
+esac

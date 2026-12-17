@@ -1,0 +1,75 @@
+@import "../colors/palette.css";
+
+* {
+  font-family: "Noto Sans", "Symbols Nerd Font";
+  font-size: 17px;
+  font-weight: 500;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+
+/* solid bar (no translucency: nothing behind it to blend or blur), radius 5 */
+window#waybar {
+  background: @surface;
+  color: @on_surface;
+  border-radius: 5px;
+}
+.modules-left  { margin-left: 9px; }
+.modules-right { margin-right: 9px; }
+
+tooltip { background: alpha(@surface, 0.92); border: 1px solid @outline; border-radius: 0; }
+tooltip label { color: @on_surface_var; }
+
+/* workspaces: outlined rectangles, slightly rounded. occupied = linen, active = wider blue */
+#workspaces { margin: 0; }
+#workspaces button {
+  min-width: 24px;
+  min-height: 24px;
+  margin: 9px 3px;   /* 10px minus the 1px border: bar stays 45px */
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid alpha(@linen, 0.7);
+  background: alpha(@linen, 0.08);
+  color: @linen;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+#workspaces button.visible { min-width: 52px; border-color: @primary; background: alpha(@primary, 0.25); color: @on_surface; }
+#workspaces button.urgent { border-color: @state_crit; background: alpha(@state_crit, 0.25); color: @state_crit; }
+#workspaces button:hover  { border-color: @primary; background: alpha(@primary, 0.35); color: @on_surface; }
+
+/* sway mode (Super+X resize): an outlined label next to the workspaces */
+#mode { margin: 9px 3px; padding: 0 10px; border-radius: 5px; border: 1px solid @primary; color: @primary; font-size: 13px; }
+
+/* centre: "15 |" + clock, a bit larger */
+#clock { font-size: 22px; font-weight: 400; color: @on_surface; padding: 0; }
+#clock.date { margin-right: -2px; }
+
+/* media capsule */
+#custom-media {
+  background-color: @surface_var;
+  color: @on_surface_var;
+  border-radius: 17px;
+  padding: 0 14px;
+  margin: 5px 0;
+}
+
+#custom-notification { font-size: 23px; color: @on_surface; }
+/* unread notifications: solid blue bell (outline when none) */
+#custom-notification.notification, #custom-notification.dnd-notification,
+#custom-notification.inhibited-notification, #custom-notification.dnd-inhibited-notification { color: @primary; }
+#battery             { color: @on_surface; }
+#battery.charging, #battery.plugged { color: @state_charge; }
+#battery.warning:not(.charging)  { color: @state_low; }
+#battery.critical:not(.charging) { color: @state_low; }
+#network { color: @on_surface; }
+#network.speed.disconnected { color: @outline; }
+
+/* optional widgets */
+#pulseaudio, #network.wifi, #bluetooth, #tray { color: @on_surface; }
+#pulseaudio.muted, #bluetooth.off, #bluetooth.disabled { color: @outline; }
+
+/* a part of swayminimal failed (scripts/errors.sh): red pill, click opens Settings on that part */
+#custom-errors { color: #1f2335; background: #f7768e; border-radius: 4px; padding: 0 10px; margin: 6px 4px; font-weight: 700; }

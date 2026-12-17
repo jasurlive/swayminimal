@@ -1,0 +1,99 @@
+# swayminimal on Debian (13 "trixie" or newer) and Ubuntu (24.10 or newer): official repos only (main).
+# install.sh installs what is missing, never upgrades what is there (apt-get install --no-upgrade).
+# A line is: package  [@tag]  # what for.  Tags: @gpu (any GPU), @intel, @amd, @nvidia (by lspci; --no-gpu skips),
+# @optional (not installed: Settings offers it when you click the button that needs it).
+# Names a release doesn't have are skipped with a warning (install.sh lists them).
+
+# Desktop
+sway
+waybar
+greetd
+kitty
+
+# Builds the one C program (helpers/panels.c), the lock and the login screen
+gcc
+pkgconf
+libgtk-4-dev
+libgtk4-layer-shell-dev     # 1.1 or newer.
+libjson-glib-dev
+libpam0g-dev
+
+# Session plumbing
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+policykit-1-gnome           # polkit-gnome agent.
+gnome-keyring
+qt6ct
+qtwayland5
+qt6-wayland
+xdg-user-dirs
+xdg-utils
+pciutils
+
+# Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+firmware-sof-signed         # Sound on most recent laptops (non-free-firmware).
+
+# Network, Bluetooth, power
+network-manager
+dnsmasq-base                # dnsmasq for NetworkManager, without a system dnsmasq service.
+iw
+hostapd
+nftables
+bluez
+power-profiles-daemon
+upower
+
+# Screenshots and clipboard
+grim
+slurp
+satty
+wl-clipboard
+
+# Apps the default keybinds open
+thunar
+gvfs-backends
+firefox-esr                 # Debian
+firefox                     # Ubuntu
+
+# Look
+fonts-noto-core
+fonts-noto-color-emoji
+adwaita-icon-theme
+papirus-icon-theme
+gnome-themes-extra
+adw-gtk3
+
+# GPU drivers (NVIDIA's driver is outside main: install.sh says how)
+mesa-vulkan-drivers         @gpu
+libgl1-mesa-dri             @gpu
+intel-media-va-driver       @intel
+
+# Optional GUI tools
+pavucontrol                 @optional
+blueman                     @optional
+nwg-displays                @optional
+
+# Your tools
+zoxide
+helix
+zip
+unzip
+libarchive-tools            # bsdtar
+git
+gh
+openssh-client
+curl
+python3
+procps                      # watch
+dosfstools
+ntfs-3g
+parted
+librsvg2-bin                # rsvg-convert
+aircrack-ng
+wireshark-common            # editcap
+hcxtools
+hashcat

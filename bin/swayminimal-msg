@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Shell actions for your sway keybinds and the bar (launcher, lock, media, OSD, panels, workspaces, ...).
+SELF=$(readlink -f "${BASH_SOURCE[0]}"); DIR=${SELF%/bin/*}   # one fork: this runs on every key press
+export PATH="$DIR/bin:$PATH" SWAYMINIMAL_DIR="$DIR"
+R=${XDG_RUNTIME_DIR:-/tmp}/swayminimal
+cmd=${1:-}; shift
+# action on the resident panels program (helpers/panels.c) over D-Bus; fails fast when it isn't running.
+# $1 = action, $2 = its string argument (none: no argument)
+panels_call() {
+  if (( $# > 1 )); then set -- "$1" 1 s "$2"; else set -- "$1" 0; fi
+  busctl --user call dev.swayminimal.Panels /dev/swayminimal/Panels org.gtk.Actions Activate 'sava{sv}' "$@" 0 >/dev/null 2>&1
+}
+# the first Bluetooth adapter's D-Bus path (BlueZ), empty without bluetoothd
+bt_adapter() { busctl --system tree --list org.bluez 2>/dev/null | grep -m1 -E '^/org/bluez/hci[0-9]+$'; }
+
+case $cmd in
+  launcher|session) # Super+R, the session menu: resident popups in helpers/panels.c (instant);
+                  # not running (yet): start it, it opens the popup itself
+                  panels_call panel "$cmd" && exit 0
+                  exec setsid -f "$DIR/.generated/bin/panels" --panel "$cmd" >/dev/null 2>&1 </dev/null ;;
+  lock)           # helpers/lock.c holds sway's session lock. If it crashes, sway keeps the screen locked and lets
+                  # a new locker take over: restart it until it exits 0 (= unlocked)
+                  mkdir -p "$R"
+                  exec 9>"$R/lock.lock"; flock -n 9 || exit 0   # one supervisor (keybind + menu)
+                  for (( tries = 0; tries < 20; tries++ )); do
+                    "$DIR/.generated/bin/lock" 9>&- && exit 0
+                    rc=$?; echo "[$(date +%T)] lock exited with $rc, restarting" >> "$R/lock.log"
+                    sleep 0.5
+                  done ;;
+  control-center) panels_call panel control ;;   # Super+S, the bell, the media capsule: helpers/panels.c
+  dnd)            # Do not disturb: on | off | toggle (bar bell right click, Settings → Notifications)
+                  [[ ${1:-toggle} =~ ^(on|off|toggle)$ ]] || exit 2
+                  panels_call dnd "${1:-toggle}" ;;
+  panel)          # calendar | battery | network | wifi | system | launcher | session | control: helpers/panels.c
+                  [[ ${1:-} =~ ^[a-z]+$ ]] || exit 2
+                  panels_call panel "$1" && exit 0
+                  # not running (yet): start it; it toggles the popup itself
+                  exec setsid -f "$DIR/.generated/bin/panels" --panel "$1" >/dev/null 2>&1 </dev/null ;;
+  panel-close)    panels_call panel-close ;;
+  settings-close) panels_call settings-close ;;
+  wm)             # cycle | workspace:+1|-1|empty|next-on-output | move:+1|-1 (helpers/panels/wm.c)
+                  [[ ${1:-} =~ ^[a-z:+-]+$ ]] || exit 2
+                  panels_call wm "$1" ;;
+  media)          # toggle | next | previous: the current player (helpers/panels/mpris.c)
+                  [[ ${1:-toggle} =~ ^(toggle|next|previous)$ ]] || exit 2
+                  panels_call media "${1:-toggle}" ;;
+  volume)         # $1 = +N | -N | mute: changed and shown by the OSD in helpers/panels.c (wpctl when it isn't running)
+                  [[ ${1:-} =~ ^([+-][0-9]+|mute)$ ]] || exit 2
+                  panels_call osd "volume:$1" && exit 0
+                  if [[ $1 == mute ]]; then exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; fi
+                  exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "${1#[+-]}%${1:0:1}" ;;
+  brightness)     # $1 = +N | -N, through the OSD (it sets the backlight via logind)
+                  [[ ${1:-} =~ ^[+-][0-9]+$ ]] || exit 2
+                  panels_call osd "brightness:$1" ;;
+  caffeine)       # block idle, sleep and lid-close until toggled off
+    mkdir -p "$R"
+    if [[ -f $R/caffeine.pid ]] && kill "$(cat "$R/caffeine.pid")" 2>/dev/null; then rm -f "$R/caffeine.pid"
+    else setsid systemd-inhibit --what=idle:sleep:handle-lid-switch --who=swayminimal --why=Caffeine sleep infinity >/dev/null 2>&1 </dev/null &
+         echo $! > "$R/caffeine.pid"; fi ;;
+  caffeine-state) [[ -f $R/caffeine.pid ]] && kill -0 "$(cat "$R/caffeine.pid")" 2>/dev/null && echo true || echo false ;;
+  bluetooth)      # control center toggle: $1 = on | off (BlueZ over D-Bus; nothing to do without bluetoothd)
+                  a=$(bt_adapter) && [[ $a ]] || exit 0
+                  exec busctl --system --timeout=2 set-property org.bluez "$a" org.bluez.Adapter1 Powered b \
+                    "$([[ ${1:-} == on ]] && echo true || echo false)" ;;
+  bluetooth-state) a=$(bt_adapter) && [[ $a ]] \
+                     && [[ $(busctl --system get-property org.bluez "$a" org.bluez.Adapter1 Powered 2>/dev/null) == "b true" ]] \
+                     && echo true || echo false ;;
+  settings)       # Super+I: toggle the Settings window (helpers/panels.c; started when it isn't running)
+                  panels_call settings toggle && exit 0
+                  exec "$DIR/bin/swayminimal-settings" ;;
+  errors)         # bar error pill: open Settings on the page of the first failed part
+                  declare -A P=([waybar]=bar [panels]=notifications [settings]=general)
+                  page=general
+                  for f in "$R"/errors/*; do [[ -f $f ]] && { page=${P[${f##*/}]:-general}; break; }; done
+                  exec "$DIR/bin/swayminimal-settings" --page "$page" ;;
+  bar)            # Super+M: show/hide the bar now (waybar SIGUSR1, no restart), then save it (Settings → Bar →
+                  # Hide bar) so the bar starts that way next time
+                  pid=$(pidof -s waybar) && kill -USR1 "$pid"
+                  panels_call bar-toggled && exit 0
+                  exec "$DIR/bin/swayminimal-settings" --toggle-bar ;;
+  cheatsheet)     exec "$DIR/bin/swayminimal-settings" --page keybinds ;;
+  *)              echo "usage: swayminimal-msg launcher|session|lock|control-center|dnd|panel|wm|media|volume|brightness|" \
+                       "caffeine|bluetooth|settings|errors|bar|cheatsheet ..." >&2; exit 2 ;;
+esac

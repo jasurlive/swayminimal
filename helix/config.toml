@@ -1,0 +1,366 @@
+# ~/.config/helix/config.toml   (Windows: %APPDATA%\helix\config.toml)
+# Reload after editing: :config-reload   (or Ctrl+Shift+P → "config-reload")
+# Check setup / installed language servers: helix --health   (Windows: hx --health)
+#
+# Install / symlink on Linux + Windows, full key list: see README.md
+#
+# Key names: C- = Ctrl, S- = Shift, A- = Alt
+# List of all commands: https://docs.helix-editor.com/commands.html
+# All editor options:   https://docs.helix-editor.com/editor.html
+
+theme = "onedark"
+
+# ─────────────────────────────────────────────
+# EDITOR
+# ─────────────────────────────────────────────
+[editor]
+line-number = "relative"        # distance from cursor; use "absolute" for VS Code style
+mouse = true                    # click, drag-select, scroll
+cursorline = true               # highlight current line
+scrolloff = 8                   # keep 8 lines visible above/below cursor
+bufferline = "multiple"         # show open files as tabs (only when >1 open)
+color-modes = true              # color the mode label in statusline (NOR/INS/SEL)
+true-color = true               # force 24-bit color (fixes washed-out themes in some terminals)
+popup-border = "all"            # border around completion/hover popups
+completion-timeout = 5          # ms before autocomplete popup appears (default 250)
+trim-trailing-whitespace = true # strip trailing spaces on save
+insert-final-newline = true     # file always ends with a newline
+end-of-line-diagnostics = "hint" # show LSP errors/warnings at end of line
+
+[editor.inline-diagnostics]
+cursor-line = "warning"         # full diagnostic text under the cursor line
+
+[editor.cursor-shape]
+insert = "bar"                  # thin cursor while typing, like VS Code
+normal = "block"                # block cursor = Normal mode, bar = Insert mode
+select = "underline"            # select mode (v in Normal mode)
+
+[editor.file-picker]
+# Show dotfiles (incl. gitignored ones like .env), but skip anything in the
+# global Helix ignore list (~/.config/helix/ignore → node_modules/, .venv/, .git/ ...).
+# Applies to the file picker, file explorer and global search.
+hidden = false                  # show dotfiles (.env, .config ...)
+ignore = true                   # respect .ignore + ~/.config/helix/ignore
+git-ignore = false              # DON'T follow .gitignore — it hides .env; junk is covered by the ignore file above
+git-global = false              # same for global gitignore (core.excludesFile)
+git-exclude = false             # same for .git/info/exclude
+
+[editor.indent-guides]
+render = true                   # vertical lines showing indent levels
+character = "▏"
+skip-levels = 1                 # no guide at the outermost level
+
+[editor.soft-wrap]
+enable = true                   # wrap long lines visually (file isn't changed)
+
+[editor.lsp]
+display-messages = true         # show LSP progress in statusline
+display-inlay-hints = true      # inline type hints (Rust, TS, ...)
+
+[editor.auto-save]
+focus-lost = true               # save when switching to another window/tmux pane
+
+[editor.statusline]
+left = ["mode", "spinner", "file-name", "read-only-indicator", "file-modification-indicator"]
+center = ["version-control"]    # current git branch
+right = ["diagnostics", "selections", "register", "position", "file-encoding", "file-type"]
+mode.normal = "NORMAL"
+mode.insert = "INSERT"
+mode.select = "SELECT"
+
+# ─────────────────────────────────────────────
+# INSERT-FIRST SETUP (VS Code style)
+# You live in Insert mode. Esc toggles: Insert -> Normal -> Insert.
+# Helix always *starts* in Normal mode (no config option for that):
+# press Esc or i once to start typing.
+#
+# Selections work in Insert mode:  Shift+arrows / Ctrl+A / Ctrl+L / mouse drag
+#   Ctrl+C copy · Del delete selection · Ctrl+Shift+F format selection
+# Helix limits (no keymap can check "is something selected?"):
+#   - typing / Backspace / Ctrl+V do NOT replace a selection → press Del first
+#   - Del with nothing selected deletes the character under the cursor
+# ─────────────────────────────────────────────
+
+# ─────────────────────────────────────────────
+# INSERT mode (where you always are)
+# ─────────────────────────────────────────────
+[keys.insert]
+esc = "normal_mode"                 # the ONLY way into Normal mode
+
+# --- Files ---
+C-s = ":write"                      # save
+C-x = ":quit"                       # quit (refuses if unsaved; :q! to force)
+C-q = ":quit"                       # quit (same as Ctrl+X)
+# Pickers open with ' typed in = exact text match (no fuzzy "m..e..n..u" junk).
+# Delete the ' in the prompt if you ever want fuzzy matching back.
+C-p = "@<A-F12>'"                   # Ctrl+P: find file in the folder you opened hx in
+C-S-o = "@<A-F11>'"                 # Ctrl+Shift+O: find file in whole git project
+A-F12 = "file_picker_in_current_directory"   # helper for the macros above (don't remove)
+A-F11 = "file_picker"                        # helper for the macros above (don't remove)
+C-S-p = "command_palette"           # Ctrl+Shift+P: all commands (e.g. :q!, :reload)
+C-S-g = "global_search"             # Ctrl+Shift+G: search in whole project
+C-e = "file_explorer_in_current_directory"  # file browser of the folder you opened hx in
+C-o = "buffer_picker"               # list open files
+
+# --- Tabs (buffers) ---
+C-pageup = "goto_previous_buffer"   # previous tab
+C-pagedown = "goto_next_buffer"     # next tab
+C-w = ":buffer-close"               # close tab
+
+# --- Clipboard (system clipboard, needs wl-clipboard) ---
+C-a = "select_all"
+C-c = "yank_to_clipboard"                         # copy selection
+C-v = "paste_clipboard_before"                    # paste at cursor
+
+# --- Undo / redo (hop through Normal mode so each edit is its own undo step) ---
+C-z = ["normal_mode", "undo", "collapse_selection", "insert_mode"]
+C-y = ["normal_mode", "redo", "collapse_selection", "insert_mode"]
+C-S-z = ["normal_mode", "redo", "collapse_selection", "insert_mode"]
+
+# --- Format ---
+C-S-f = "format_selections"         # Ctrl+Shift+F: format selected code (LSP range formatting)
+A-S-f = ":format"                   # Shift+Alt+F: format whole file
+
+# --- Find ---
+C-f = ["normal_mode", "search"]     # Ctrl+F: find (same as Ctrl+G)
+C-g = ["normal_mode", "search"]     # find → lands in Normal: Enter / Shift+Enter = next / prev, Esc = back to typing
+F3 = "search_next"                  # next match
+S-F3 = "search_prev"                # previous match
+C-S-l = "@<esc>%s<ret>"             # Ctrl+Shift+L: select ALL matches of last search → statusline shows "N sels" = match count
+
+# --- Comment / indent ---
+"C-/" = "toggle_comments"
+"C-]" = "indent"                      # indent line(s)
+S-tab = "unindent"                  # unindent line(s)
+
+# --- Delete ---
+del = "delete_selection"                                # delete selection (or char under cursor)
+C-backspace = "delete_word_backward"                    # delete word left
+C-del = "delete_word_forward"                           # delete word right
+C-S-k = ["extend_to_line_bounds", "delete_selection"]   # delete whole line
+
+# --- Shift + arrows: select ---
+S-left = "extend_char_left"
+S-right = "extend_char_right"
+S-up = "extend_visual_line_up"
+S-down = "extend_visual_line_down"
+S-home = "extend_to_line_start"
+S-end = "extend_to_line_end"
+C-S-left = "extend_prev_word_start"   # select word by word
+C-S-right = "extend_next_word_end"
+C-l = "extend_line_below"             # select line (repeat = more lines)
+
+# --- Moving ---
+C-home = ["goto_file_start", "collapse_selection"]
+C-end = ["goto_last_line", "collapse_selection"]
+C-left = "goto_previous_buffer"      # previous tab
+C-right = "goto_next_buffer"         # next tab
+A-left = ["move_prev_word_start", "collapse_selection"]   # jump word
+A-right = ["move_next_word_end", "collapse_selection"]
+C-up = ["normal_mode", "goto_prev_paragraph", "collapse_selection", "insert_mode"]   # jump by block
+C-down = ["normal_mode", "goto_next_paragraph", "collapse_selection", "insert_mode"]
+C-ret = ["normal_mode", "open_below"]   # Ctrl+Enter: new line below
+
+# --- Code (LSP) ---
+C-space = "completion"              # autocomplete popup
+F2 = "rename_symbol"
+F12 = "goto_definition"
+S-F12 = "goto_reference"            # find all usages
+"C-." = "code_action"               # quick fix
+
+# ─────────────────────────────────────────────
+# NORMAL mode (only after pressing Esc; Esc or i = back to Insert)
+# ─────────────────────────────────────────────
+[keys.normal]
+# --- Files ---
+C-s = ":write"                      # save
+C-x = ":quit"                       # quit (refuses if unsaved; :q! to force)
+# Pickers open with ' typed in = exact text match (no fuzzy "m..e..n..u" junk).
+# Delete the ' in the prompt if you ever want fuzzy matching back.
+C-p = "@<A-F12>'"                   # Ctrl+P: find file in the folder you opened hx in
+C-S-o = "@<A-F11>'"                 # Ctrl+Shift+O: find file in whole git project
+A-F12 = "file_picker_in_current_directory"   # helper for the macros above (don't remove)
+A-F11 = "file_picker"                        # helper for the macros above (don't remove)
+C-S-p = "command_palette"           # Ctrl+Shift+P: all commands
+C-S-g = "global_search"             # Ctrl+Shift+G: search in whole project
+C-e = "file_explorer_in_current_directory"  # file browser of the folder you opened hx in
+C-o = "buffer_picker"               # list open files (overrides jump_backward; use C-i/space-j)
+
+# --- Tabs (buffers) ---
+C-pageup = "goto_previous_buffer"   # previous tab
+C-pagedown = "goto_next_buffer"     # next tab
+C-w = ":buffer-close"               # close tab (overrides window menu; use space-w)
+
+# --- Clipboard (system clipboard, needs wl-clipboard) ---
+C-a = "select_all"
+C-c = "yank_to_clipboard"           # copy selection
+
+# --- Find ---
+C-f = "search"                      # Ctrl+F: find (same as Ctrl+G)
+C-g = "search"                      # find; Enter / n = next, Shift+Enter / N = previous
+ret = "search_next"                  # Enter: next match
+S-ret = "search_prev"               # Shift+Enter: previous match
+C-S-l = "@%s<ret>"                  # Ctrl+Shift+L: select ALL matches → statusline "N sels" = match count (Esc = back to one cursor)
+
+# --- Shift + arrows: select like VS Code ---
+S-left = "extend_char_left"
+S-right = "extend_char_right"
+S-up = "extend_visual_line_up"
+S-down = "extend_visual_line_down"
+S-home = "extend_to_line_start"
+S-end = "extend_to_line_end"
+C-S-left = "extend_prev_word_start"   # select word by word
+C-S-right = "extend_next_word_end"
+C-l = "extend_line_below"             # select line (repeat = more lines)
+
+# --- Jumping ---
+home = "goto_line_start"
+end = "goto_line_end"
+C-home = "goto_file_start"
+C-end = "goto_last_line"
+C-left = "goto_previous_buffer"      # previous tab
+C-right = "goto_next_buffer"         # next tab
+A-left = "move_prev_word_start"      # jump word
+A-right = "move_next_word_end"
+C-up = ["goto_prev_paragraph", "collapse_selection"]    # jump to previous block, like nano
+C-down = ["goto_next_paragraph", "collapse_selection"]  # jump to next block
+
+# --- Code (LSP, navigation only) ---
+F12 = "goto_definition"
+S-F12 = "goto_reference"            # find all usages
+
+# --- Esc: back to Insert mode (Esc toggles Insert <-> Normal) ---
+esc = ["keep_primary_selection", "insert_mode"]   # also drops extra cursors (e.g. after Ctrl+Shift+L)
+
+# --- Space menu: f / e use the folder you opened hx in (not the git root) ---
+space.f = "@<A-F12>'"            # same exact-match picker as Ctrl+P
+space.e = "file_explorer_in_current_directory"
+
+# --- READ-ONLY: every Helix default key that changes the text is disabled ---
+# Normal mode = look, move, select, copy (y / Ctrl+C). Edit in Insert mode.
+# (i / a / I / A / Esc still switch to Insert — they don't change text.)
+d = "no_op"                         # delete
+A-d = "no_op"
+c = "no_op"                         # change
+A-c = "no_op"
+r = "no_op"                         # replace char
+R = "no_op"                         # replace with yanked
+p = "no_op"                         # paste
+P = "no_op"
+o = "no_op"                         # open new line below / above
+O = "no_op"
+u = "no_op"                         # undo / redo
+U = "no_op"
+A-u = "no_op"                       # earlier / later in history
+A-U = "no_op"
+"." = "no_op"                       # repeat last insert
+"~" = "no_op"                       # change case
+"`" = "no_op"
+"A-`" = "no_op"
+">" = "no_op"                       # indent / unindent
+"<" = "no_op"
+"=" = "no_op"                       # format selections
+J = "no_op"                         # join lines
+A-J = "no_op"
+"&" = "no_op"                       # align selections
+"A-(" = "no_op"                     # rotate selection contents
+"A-)" = "no_op"
+"|" = "no_op"                       # shell pipe / insert / append output
+"!" = "no_op"
+"A-!" = "no_op"
+q = "no_op"                         # macros (replay could edit)
+Q = "no_op"
+tab = "no_op"
+S-tab = "no_op"
+backspace = "no_op"
+del = "no_op"
+C-v = "no_op"
+C-z = "no_op"
+C-y = "no_op"
+C-S-z = "no_op"
+C-S-f = "no_op"                     # format selection
+A-S-f = "no_op"
+"C-/" = "no_op"
+C-S-k = "no_op"
+F2 = "no_op"                        # rename symbol
+"C-." = "no_op"                     # code action
+m.s = "no_op"                       # surround add / replace / delete
+m.r = "no_op"
+m.d = "no_op"
+space.p = "no_op"                   # clipboard paste / replace
+space.P = "no_op"
+space.R = "no_op"
+space.c = "no_op"                   # comment toggles
+space.C = "no_op"
+space.A-c = "no_op"
+space.r = "no_op"                   # rename symbol
+space.a = "no_op"                   # code action
+
+# ─────────────────────────────────────────────
+# SELECT mode (v): every move extends the selection — read-only like Normal
+# ─────────────────────────────────────────────
+[keys.select]
+C-s = ":write"
+C-x = ":quit"
+C-c = "yank_to_clipboard"
+ret = "extend_search_next"          # Enter: add next match to selection
+S-ret = "extend_search_prev"
+esc = ["collapse_selection", "keep_primary_selection", "normal_mode"]
+# --- READ-ONLY (same list as Normal mode) ---
+d = "no_op"                         # delete
+A-d = "no_op"
+c = "no_op"                         # change
+A-c = "no_op"
+r = "no_op"                         # replace char
+R = "no_op"                         # replace with yanked
+p = "no_op"                         # paste
+P = "no_op"
+o = "no_op"                         # open new line below / above
+O = "no_op"
+u = "no_op"                         # undo / redo
+U = "no_op"
+A-u = "no_op"                       # earlier / later in history
+A-U = "no_op"
+"." = "no_op"                       # repeat last insert
+"~" = "no_op"                       # change case
+"`" = "no_op"
+"A-`" = "no_op"
+">" = "no_op"                       # indent / unindent
+"<" = "no_op"
+"=" = "no_op"                       # format selections
+J = "no_op"                         # join lines
+A-J = "no_op"
+"&" = "no_op"                       # align selections
+"A-(" = "no_op"                     # rotate selection contents
+"A-)" = "no_op"
+"|" = "no_op"                       # shell pipe / insert / append output
+"!" = "no_op"
+"A-!" = "no_op"
+q = "no_op"                         # macros (replay could edit)
+Q = "no_op"
+tab = "no_op"
+S-tab = "no_op"
+backspace = "no_op"
+del = "no_op"
+C-v = "no_op"
+C-z = "no_op"
+C-y = "no_op"
+C-S-z = "no_op"
+C-f = "search"                      # Ctrl+F: find
+C-S-f = "no_op"                     # format selection
+A-S-f = "no_op"
+"C-/" = "no_op"
+C-S-k = "no_op"
+F2 = "no_op"                        # rename symbol
+"C-." = "no_op"                     # code action
+m.s = "no_op"                       # surround add / replace / delete
+m.r = "no_op"
+m.d = "no_op"
+space.p = "no_op"                   # clipboard paste / replace
+space.P = "no_op"
+space.R = "no_op"
+space.c = "no_op"                   # comment toggles
+space.C = "no_op"
+space.A-c = "no_op"
+space.r = "no_op"                   # rename symbol
+space.a = "no_op"                   # code action

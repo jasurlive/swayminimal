@@ -1,0 +1,306 @@
+/* Bar popups (helpers/panels.c). Tokyo Night Moon colours: themes.recolor()
+   swaps them per theme; `swayminimal-settings --apply` writes the result to .generated/panels.css. */
+window.swayminimal-panel { background: transparent; }
+/* desktop background (helpers/panels.c): plain theme colour, Arch logo (.generated/arch-logo.png) and wordmark */
+window.swayminimal-background { background: #222436; }
+.bg-word { font-size: 30px; font-weight: 300; letter-spacing: 8px; color: #a9b1d6; opacity: 0.45; }
+.bg-logo + .bg-word { margin-top: 18px; }   /* the gap only under the logo */
+window.swayminimal-clickzone, window.swayminimal-catcher { background: rgba(0, 0, 0, 0.01); }   /* needs real pixels or no buffer is attached */
+.panel {
+  background: rgba(31, 35, 53, 1); border: 1px solid #4b517a; padding: 18px 20px;
+  color: #c0caf5;
+}
+.panel .big   { font-size: 40px; font-weight: 800; color: #c0caf5; }
+.panel .mid   { font-size: 18px; font-weight: 700; color: #c0caf5; }
+.panel .muted { color: #a9b1d6; }
+.panel .accent { color: #7a88cf; }
+.panel .pink  { color: #d7729f; }
+.panel .icon  { font-family: "Symbols Nerd Font"; font-size: 26px; color: #7a88cf; }
+.panel .kv-key { color: #a9b1d6; }
+.panel .kv-val { color: #c0caf5; font-weight: 700; }
+.panel .card { background: rgba(44, 49, 74, 0.6); border: 1px solid #4b517a; border-radius: 0; padding: 12px 14px; }
+.panel button.tile { background: rgba(44, 49, 74, 0.6); border: 1px solid #4b517a; border-radius: 0; padding: 8px 12px; }
+.panel button.tile:hover { background: rgba(122, 136, 207, 0.35); }
+.panel button.tile.on { background: #7a88cf; color: #1f2335; }
+.panel button.mode { padding: 8px 10px 8px 14px; font-weight: 700; }
+/* keycap like the control center's (Super+S) key hints */
+.panel .key-hint {
+  font-size: 13px; font-weight: 800; color: rgba(169, 177, 214, 0.75);
+  min-width: 14px; padding: 2px 6px; border: 1px solid rgba(169, 177, 214, 0.4); border-radius: 5px;
+}
+.panel button.tile.on .key-hint { color: rgba(31, 35, 53, 0.8); border-color: rgba(31, 35, 53, 0.45); }
+.panel button.round { border-radius: 999px; min-width: 42px; min-height: 42px; padding: 0; font-family: "Symbols Nerd Font"; font-size: 20px; }
+.panel button.round.main { background: #7a88cf; color: #1f2335; min-width: 52px; min-height: 52px; font-size: 24px; }
+.panel levelbar trough { background: #2c314a; min-height: 8px; border-radius: 0; }
+.panel levelbar block.filled { background: #7a88cf; border-radius: 0; }
+/* GTK's default offsets (low/high/full) colour blocks on their own: keep ours */
+.panel levelbar block { border: none; box-shadow: none; background-image: none; }
+.panel levelbar block.filled.high, .panel levelbar block.filled.full { background: #7a88cf; }
+.panel levelbar block.filled.low { background: #cf8f9a; }   /* dusty rose */
+.panel levelbar.high block.filled { background: #cf8f9a; }
+.panel calendar { background: transparent; border: none; color: #c0caf5; }
+.panel calendar > grid > label.today { background: #d7729f; color: #1f2335; border-radius: 0; }
+.panel calendar > grid > label:selected { background: #7a88cf; color: #1f2335; border-radius: 0; }
+.panel calendar > header { border: none; }
+.panel .icon-sm { font-family: "Symbols Nerd Font"; font-size: 18px; color: #a9b1d6; }
+.panel .caption { font-size: 12px; }
+.panel button.round.flat-icon { background: transparent; min-width: 36px; min-height: 36px; font-size: 18px; color: #a9b1d6; }
+.panel button.round.flat-icon.on { color: #d7729f; }
+.panel.compact { padding: 14px 16px; }
+.panel .card.tight { padding: 6px 6px 6px 12px; }
+.panel .pw { font-family: monospace; letter-spacing: 1px; }
+.panel .card.speed-tile { padding: 10px 12px; }
+.panel .speed { font-size: 16px; font-weight: 700; font-feature-settings: "tnum"; }
+.panel .speed-tile .icon-sm { font-size: 22px; }
+.panel button.link-btn { background: transparent; border: none; padding: 2px 0; color: #7a88cf; }
+.panel button.link-btn:hover { color: #c0caf5; }
+.panel switch { background: #2c314a; border: 1px solid #4b517a; }
+.panel switch:checked { background: #7a88cf; }
+.panel switch slider { background: #c0caf5; }
+.panel list.wifi-list { background: transparent; }
+.panel list.wifi-list > row { padding: 9px 10px; margin: 2px 0; border-radius: 10px; }
+.panel list.wifi-list > row:hover { background: rgba(122, 136, 207, 0.18); }
+.panel list.wifi-list > row.on { background: rgba(122, 136, 207, 0.30); }
+.panel .sig { font-family: "Symbols Nerd Font"; font-size: 19px; color: #7a88cf; }
+.panel button.scan-btn:disabled { color: #7a88cf; opacity: 1; font-family: "Noto Sans"; font-size: 16px; font-weight: 800; }
+.panel .net-name { font-size: 15px; font-weight: 600; }
+.panel .lock { font-size: 14px; }
+.panel .card.hotspot { padding: 10px 12px 10px 14px; }
+.panel .card.hotspot.on { background: rgba(122, 136, 207, 0.30); border-color: #7a88cf; }
+.panel .hs-icon { font-family: "Symbols Nerd Font"; font-size: 22px; color: #a9b1d6; min-width: 26px; }
+.panel .card.hotspot.on .hs-icon { color: #7a88cf; }
+.panel .hs-error { color: #d7729f; }
+.panel .wifi-pw { margin-top: 8px; background: #2c314a; border: 1px solid #4b517a; border-radius: 8px; padding: 4px 10px; }
+/* launcher (Super+R) and session menu (Super+Esc): helpers/panels.c */
+.panel.launcher { padding: 14px; }
+.panel .launcher-input { background: #2c314a; border: 1px solid #4b517a; padding: 10px 14px; }
+.panel .launcher-input .prompt { font-family: "Symbols Nerd Font"; font-size: 16pt; color: #7a88cf; }
+.panel .launcher-input text { font-size: 13pt; color: #c0caf5; caret-color: #c0caf5; }
+.panel .launcher-input text placeholder { color: #737aa2; }
+.panel.session { padding: 8px; }
+.panel list.menu { background: transparent; }
+.panel list.menu > row { padding: 8px 12px; margin-bottom: 2px; border-radius: 0; font-size: 13pt; color: #c0caf5; }
+.panel.session list.menu > row { padding: 9px 12px; font-size: 12pt; }
+.panel list.menu > row:hover { background: rgba(122, 136, 207, 0.15); }
+.panel list.menu > row:selected { background: rgba(122, 136, 207, 0.30); color: #c0caf5; }
+.panel list.menu .num { font-family: monospace; color: #a9b1d6; opacity: 0.55; }
+.panel list.menu .tag { font-size: 10pt; color: #a9b1d6; opacity: 0.55; }
+.panel list.menu .glyph { font-family: "Symbols Nerd Font"; min-width: 18px; }
+.panel list.menu > row.urgent { color: #cf8f9a; }
+.panel list.menu > row.urgent:selected { background: alpha(#cf8f9a, 0.2); color: #cf8f9a; }
+
+/* ---------- notification popups (helpers/panels/notify.c) ---------- */
+window.swayminimal-notifications, window.swayminimal-osd { background: transparent; }
+.notif { color: #c0caf5; }
+.notif-popups .notif {
+  background-color: #1f2335; border: 1px solid #4b517a; margin: 4px 6px;
+  background-image: linear-gradient(#7a88cf, #7a88cf); background-repeat: no-repeat;
+  background-position: left top; background-size: 0% 3px;
+}
+/* the thin bar along the top runs out with the timeout (duration: Settings → Notifications, appended below) */
+.notif-popups .notif.countdown { animation: hm-countdown 3s linear forwards; }
+@keyframes hm-countdown { from { background-size: 100% 3px; } to { background-size: 0% 3px; } }
+.notif.critical { border-color: #f7768e; }
+.notif-content { padding: 14px 16px; }
+.notif .summary { color: #c0caf5; font-size: 18px; font-weight: 700; }
+.notif .body { color: #c0caf5; font-size: 17px; }
+.notif .time { color: #737aa2; font-size: 11px; }
+.notif-image { margin-right: 4px; }
+.notif-actions { margin: 0 10px 10px 10px; }
+.notif button.notif-action { background: #2c314a; border: 1px solid #4b517a; border-radius: 0; color: #a9b1d6; padding: 4px 8px; }
+.notif button.notif-action:hover { background: #7a88cf; color: #1f2335; }
+
+/* ---------- control center (Super+S, helpers/panels/control.c) ----------
+   420px wide. [Wi-Fi | ›] [System], toggles (keys 1-7), session, media, then the notification header and list. */
+.panel.cc { padding: 12px; }
+.panel.cc button.cc-tile {
+  background: rgba(44, 49, 74, 0.55); border: 1px solid rgba(75, 81, 122, 0.7); border-radius: 12px;
+  padding: 6px 8px; min-height: 44px; color: #c0caf5;
+}
+.panel.cc button.cc-tile:hover { background: rgba(122, 136, 207, 0.22); border-color: rgba(122, 136, 207, 0.6); }
+.panel.cc button.cc-tile.on { background: #7a88cf; color: #1f2335; border-color: #7a88cf; }
+.panel.cc button.cc-tile.toggle { min-height: 50px; padding: 0 10px; }
+.panel.cc .joined button.left { border-radius: 12px 0 0 12px; }
+.panel.cc .joined button.right { border-radius: 0 12px 12px 0; border-left-width: 0; padding: 0 6px; }
+.panel.cc .tile-title { font-size: 13px; font-weight: 600; }
+.panel.cc .tile-sub { font-size: 12px; font-weight: 600; }
+.panel.cc .key-hint { font-size: 10px; font-weight: 700; min-width: 10px; padding: 1px 4px; border-radius: 4px; }
+.panel.cc button.cc-tile.on .key-hint { color: rgba(31, 35, 53, 0.8); border-color: rgba(31, 35, 53, 0.45); }
+.panel.cc button.pill {
+  min-height: 38px; border-radius: 19px; background: rgba(44, 49, 74, 0.55); border: 1px solid rgba(75, 81, 122, 0.7);
+  color: #c0caf5; font-size: 13px; font-weight: 600;
+}
+.panel.cc button.pill:hover { background: #f7768e; color: #1f2335; border-color: #f7768e; }
+.panel.cc .card.media { border-radius: 12px; padding: 8px 12px; }
+.panel.cc .art { border-radius: 8px; }
+.panel.cc .m-title { font-size: 14px; font-weight: 700; color: #c0caf5; }
+.panel.cc .m-artist { font-size: 12px; color: #a9b1d6; }
+.panel.cc .card.media button.round.flat-icon { min-width: 32px; min-height: 32px; font-size: 18px; color: #c0caf5; }
+.panel.cc .card.media button.round.flat-icon:hover { background: #7a88cf; color: #1f2335; }
+.panel.cc .notif-head { margin-top: 4px; }
+.panel.cc button.flat-row {
+  background: none; border: none; box-shadow: none; min-height: 28px; padding: 0 8px; border-radius: 8px;
+  font-size: 13px; font-weight: 700; color: #c0caf5;
+}
+.panel.cc button.flat-row.outlined { border: 1px solid rgba(75, 81, 122, 0.7); font-weight: 600; }
+.panel.cc button.flat-row:hover { background: rgba(122, 136, 207, 0.22); }
+.panel.cc button.flat-row:disabled { opacity: 0.5; }
+.panel.cc .cc-list .notif { background-color: rgba(44, 49, 74, 0.6); border: 1px solid rgba(75, 81, 122, 0.7); border-radius: 12px; }
+.panel.cc .cc-list .notif-content { padding: 12px 14px; }
+.panel.cc .cc-list .summary { font-size: 14px; }
+.panel.cc .cc-list .body { font-size: 13px; }
+.panel.cc .cc-list button.notif-action { border-radius: 8px; }
+.panel.cc .notif-scroll.scrolling .cc-list { margin-right: 10px; }   /* the scrollbar gets its own lane */
+.panel.cc scrollbar, .panel.cc scrollbar trough { background: none; border: none; box-shadow: none; }
+.panel.cc scrollbar slider { min-width: 4px; min-height: 24px; margin: 0; border: none; border-radius: 4px; background: rgba(75, 81, 122, 0.8); }
+
+/* ---------- volume / brightness OSD (helpers/panels/osd.c): square box under the bar ---------- */
+.hm-osd { background: #1f2335; border: 1px solid #4b517a; padding: 14px 22px; }
+.osd-icon { font-family: "Symbols Nerd Font"; font-size: 24px; color: #7a88cf; min-width: 28px; }
+.osd-val { color: #c0caf5; font-size: 16px; font-weight: 600; min-width: 36px; }
+.hm-osd levelbar trough { min-height: 8px; background: #2c314a; border: none; border-radius: 0; padding: 0; }
+.hm-osd levelbar block { border: none; box-shadow: none; background-image: none; border-radius: 0; min-height: 8px; }
+.hm-osd levelbar block.filled { background: #7a88cf; }
+.hm-osd levelbar block.empty { background: transparent; }
+window.swayminimal-osd.muted .osd-icon, window.swayminimal-osd.muted levelbar { opacity: 0.5; }
+
+/* ---------- Settings window (Super+I, helpers/panels/settings/) ----------
+   Plain GTK4: everything it shows is painted here, so it follows the theme like the popups.
+   Big rows and controls: every row is a comfortable click target. */
+window.hm-settings { background: #1f2335; color: #c0caf5; font-size: 15px; }
+window.hm-settings .hm-sidebar { background: #1a1e2e; padding: 22px 12px 12px 12px; border-right: 1px solid #343a5c; }
+window.hm-settings .hm-title { font-size: 26px; font-weight: 800; color: #9aa5e0; margin: 2px 12px 10px 12px; }
+window.hm-settings list.hm-nav { background: transparent; }
+window.hm-settings list.hm-nav > row { padding: 13px 16px; margin: 2px 0; border-radius: 8px; color: #a9b1d6; font-size: 17px; }
+window.hm-settings list.hm-nav > row image { color: #7a88cf; -gtk-icon-size: 20px; margin-right: 4px; }
+window.hm-settings list.hm-nav > row:hover { background: rgba(122, 136, 207, 0.10); color: #c0caf5; }
+window.hm-settings list.hm-nav > row:active { background: rgba(122, 136, 207, 0.16); }
+window.hm-settings list.hm-nav > row:selected { background: #7a88cf; color: #1f2335; font-weight: 700; }
+window.hm-settings list.hm-nav > row:selected image { color: #1f2335; }
+window.hm-settings .hm-header { padding: 18px 24px; border-bottom: 1px solid #343a5c; }
+window.hm-settings .hm-page-title { font-weight: 800; font-size: 17px; }
+window.hm-settings .hm-page { margin: 24px 44px 40px 44px; }
+window.hm-settings .hm-group-title { font-weight: 800; font-size: 15px; color: #c0caf5; }
+window.hm-settings .hm-group-desc { color: #a9b1d6; font-size: 13px; }
+/* header buttons end where the rows' own icons end (row padding 18 − flat button padding 8 − border 1) */
+window.hm-settings .hm-group-suffix { margin-right: 9px; }
+window.hm-settings list.hm-list { background: #262a40; border: 1px solid #343a5c; border-radius: 10px; }
+window.hm-settings list.hm-list > row.hm-row { padding: 0; border-bottom: 1px solid #343a5c; }
+window.hm-settings list.hm-list > row.hm-row:last-child { border-bottom: none; }
+window.hm-settings .hm-row-box { padding: 11px 18px; min-height: 32px; }
+/* One hover rule set: only what reacts to a click lights up, every row with the same faint tint (stronger while
+   pressed), clipped to the card's corners by the list itself. Info rows (IP address, …) and text-field rows stay
+   still; an expander lights up its header only, never the rows it opens. */
+window.hm-settings list.hm-list > row { background: transparent; outline: none; }
+window.hm-settings list.hm-list > row.activatable:hover, window.hm-settings .hm-row-box.hm-clickable:hover {
+  background: rgba(122, 136, 207, 0.07); }
+window.hm-settings list.hm-list > row.activatable:active, window.hm-settings .hm-row-box.hm-clickable:active {
+  background: rgba(122, 136, 207, 0.12); }
+window.hm-settings list.hm-list > row.activatable:hover .hm-row-sub .dim,
+window.hm-settings list.hm-list > row.activatable:hover image.dim { color: #a9b1d6; }
+window.hm-settings .hm-row-title { color: #c0caf5; font-size: 15px; }
+window.hm-settings .hm-row-sub { color: #a9b1d6; font-size: 13px; }
+window.hm-settings .hm-entry-title { color: #a9b1d6; font-size: 12px; margin-bottom: 3px; }
+window.hm-settings row.dim .hm-row-title, window.hm-settings .dim { color: #737aa2; }
+window.hm-settings list.hm-list > row.hm-button-row { padding: 13px 18px; min-height: 22px; font-weight: 700; color: #9aa5e0; }
+window.hm-settings list.hm-list > row.hm-button-row.destructive { color: #f7768e; }
+window.hm-settings list.hm-list > row.hm-button-row.destructive:hover { background: rgba(247, 118, 142, 0.10); }
+window.hm-settings list.hm-list > row.hm-button-row.destructive:active { background: rgba(247, 118, 142, 0.16); }
+window.hm-settings list.hm-list > row.hm-button-row.suggested { background: #7a88cf; color: #1f2335; }
+window.hm-settings list.hm-list > row.hm-button-row.suggested:hover { background: #9aa5e0; }
+window.hm-settings list.hm-list > row.hm-button-row.suggested:active { background: #7a88cf; }
+window.hm-settings list.hm-sublist { background: #1f2335; border: none; border-top: 1px solid #343a5c; border-radius: 0; }
+/* sub-rows line up with the title of a row that has a 16px icon in front (Wi-Fi networks) */
+window.hm-settings list.hm-sublist > row.hm-row .hm-row-box { padding-left: 46px; }
+window.hm-settings .hm-arrow { color: #a9b1d6; -gtk-icon-size: 16px; }
+window.hm-settings row.hm-expander.open .hm-arrow { -gtk-icon-transform: rotate(180deg); }
+window.hm-settings row.property .hm-row-sub { color: #c0caf5; font-weight: 600; }
+window.hm-settings image { -gtk-icon-size: 16px; }
+/* fields and controls */
+window.hm-settings entry, window.hm-settings spinbutton, window.hm-settings passwordentry {
+  background: #2c314a; color: #c0caf5; border: 1px solid #4b517a; border-radius: 6px; min-height: 34px; box-shadow: none; font-size: 15px; }
+window.hm-settings entry:focus-within, window.hm-settings spinbutton:focus-within, window.hm-settings passwordentry:focus-within {
+  border-color: #7a88cf; outline: none; }
+window.hm-settings entry > text, window.hm-settings passwordentry > text, window.hm-settings spinbutton > text { padding: 0 10px; }
+window.hm-settings text placeholder, window.hm-settings entry image, window.hm-settings passwordentry image { color: #737aa2; }
+window.hm-settings text selection { background: #7a88cf; color: #1f2335; }
+window.hm-settings .hm-sidebar entry { margin: 0 4px 8px 4px; min-height: 38px; font-size: 16px; }
+window.hm-settings spinbutton > button { background: transparent; border: none; color: #a9b1d6; box-shadow: none; min-width: 34px; }
+window.hm-settings spinbutton > button:hover { color: #c0caf5; background: rgba(122, 136, 207, 0.14); }
+window.hm-settings spinbutton > button:active { background: rgba(122, 136, 207, 0.22); }
+window.hm-settings spinbutton > button:disabled { color: #737aa2; background: transparent; }
+window.hm-settings entry:hover, window.hm-settings spinbutton:hover, window.hm-settings passwordentry:hover { border-color: #737aa2; }
+window.hm-settings button {
+  background: #2c314a; color: #c0caf5; border: 1px solid #4b517a; border-radius: 8px; box-shadow: none;
+  padding: 5px 14px; min-height: 22px; font-size: 15px; }
+/* buttons: hover lays the same accent tint over the button's own fill (solid buttons stay solid), press deepens it */
+window.hm-settings button:hover, window.hm-settings list.hm-list > row.activatable:hover button.pill {
+  background-image: linear-gradient(rgba(122, 136, 207, 0.16), rgba(122, 136, 207, 0.16)); border-color: #737aa2; }
+window.hm-settings button:active, window.hm-settings button:checked, window.hm-settings list.hm-list > row.activatable:active button.pill {
+  background-image: linear-gradient(rgba(122, 136, 207, 0.26), rgba(122, 136, 207, 0.26)); }
+window.hm-settings button:disabled { opacity: 0.45; background-image: none; }
+window.hm-settings button:focus-visible { outline: 2px solid rgba(122, 136, 207, 0.7); outline-offset: 1px; }
+window.hm-settings button.flat { background: transparent; border-color: transparent; padding: 5px 8px; min-width: 22px; color: #a9b1d6; }
+window.hm-settings button.flat:hover { background-image: none; background: rgba(122, 136, 207, 0.14); border-color: transparent; color: #c0caf5; }
+window.hm-settings button.flat:active { background: rgba(122, 136, 207, 0.22); }
+window.hm-settings button.flat.hm-btn { color: #9aa5e0; font-weight: 700; padding: 5px 12px; }
+window.hm-settings button.suggested { background: #7a88cf; color: #1f2335; border-color: #7a88cf; font-weight: 700; }
+window.hm-settings button.suggested:hover { background-image: none; background: #9aa5e0; border-color: #9aa5e0; }
+window.hm-settings button.suggested:active { background: #7a88cf; }
+window.hm-settings button.destructive { background: transparent; color: #f7768e; border-color: #f7768e; }
+window.hm-settings button.destructive:hover { background-image: none; background: #f7768e; color: #1f2335; border-color: #f7768e; }
+window.hm-settings button.pill { border-radius: 999px; padding: 5px 18px; min-width: 64px; font-weight: 600; }
+window.hm-settings button.flat.hm-apply { color: #7a88cf; }
+/* icon buttons beside a titled field (eye, ✓, copy): as tall as the field, so all sit on one centred line */
+window.hm-settings row.hm-entry-row button.flat { min-height: 24px; min-width: 20px; padding: 5px 8px; }
+window.hm-settings button.recording { background: #d7729f; color: #1f2335; }
+window.hm-settings button.hm-scan:disabled { color: #7a88cf; opacity: 1; font-weight: 800; }
+window.hm-settings switch { background: #2c314a; border: 1px solid #4b517a; border-radius: 999px; min-width: 46px; min-height: 24px; }
+window.hm-settings switch:checked { background: #7a88cf; border-color: #7a88cf; }
+window.hm-settings switch:hover { border-color: #737aa2; }
+window.hm-settings switch:checked:hover { background: #9aa5e0; border-color: #9aa5e0; }
+window.hm-settings switch slider { background: #c0caf5; min-width: 20px; min-height: 20px; border-radius: 999px; margin: 2px; }
+window.hm-settings checkbutton check, window.hm-settings checkbutton radio {
+  background: #2c314a; border: 1px solid #4b517a; color: #1f2335; min-width: 18px; min-height: 18px; }
+window.hm-settings checkbutton:hover check, window.hm-settings checkbutton:hover radio { border-color: #737aa2; }
+window.hm-settings checkbutton check:checked, window.hm-settings checkbutton radio:checked { background: #7a88cf; border-color: #7a88cf; }
+window.hm-settings dropdown > button { min-width: 150px; }
+window.hm-settings popover > contents { background: #24283b; color: #c0caf5; border: 1px solid #4b517a; border-radius: 8px; padding: 6px; }
+window.hm-settings popover listview { background: transparent; }
+window.hm-settings popover listview > row { padding: 7px 10px; border-radius: 6px; }
+window.hm-settings popover listview > row:selected { background: transparent; }
+window.hm-settings popover listview > row:hover, window.hm-settings popover listview > row:focus-visible { background: rgba(122, 136, 207, 0.14); }
+window.hm-settings scale trough { background: #2c314a; min-height: 8px; border-radius: 999px; }
+window.hm-settings scale highlight { background: #7a88cf; border-radius: 999px; }
+window.hm-settings scale slider { background: #c0caf5; border: none; min-width: 18px; min-height: 18px; border-radius: 999px; }
+window.hm-settings scale slider:hover { background: #ffffff; }
+window.hm-settings scale value { color: #a9b1d6; min-width: 72px; }
+/* scrollbars: a slim rounded pill clear of the edge, wider and accent-coloured under the pointer */
+window.hm-settings scrollbar, window.hm-settings scrollbar trough { background: transparent; border: none; box-shadow: none; }
+window.hm-settings scrollbar.vertical > range > trough { margin: 6px 4px; }
+window.hm-settings scrollbar slider {
+  min-width: 6px; min-height: 48px; border: none; border-radius: 999px; background: rgba(169, 177, 214, 0.28); }
+window.hm-settings scrollbar:hover slider { min-width: 9px; background: rgba(169, 177, 214, 0.45); }
+window.hm-settings scrollbar slider:active { background: #7a88cf; }
+window.hm-settings scrollbar.overlay-indicator:not(.hovering) slider { min-width: 4px; background: rgba(169, 177, 214, 0.35); }
+window.hm-settings .hm-swatches { border-radius: 8px; border: 1px solid #4b517a; }
+/* banners, toast, dialogs */
+window.hm-settings .hm-banner { background: #2c314a; padding: 12px 24px; }
+window.hm-settings .hm-banner.error { background: rgba(247, 118, 142, 0.22); color: #f7768e; }
+window.hm-settings .hm-banner.error button { background: #f7768e; color: #1f2335; border-color: #f7768e; }
+window.hm-settings .hm-toast { background: #24283b; color: #c0caf5; border: 1px solid #4b517a; border-radius: 10px;
+  padding: 12px 22px; margin-bottom: 28px; }
+window.hm-settings .hm-scrim { background: rgba(24, 27, 42, 0.6); }
+window.hm-settings .hm-dialog { background: #24283b; border: 1px solid #4b517a; border-radius: 12px; padding: 16px 22px 22px 22px; }
+window.hm-settings .hm-dialog-title { font-weight: 800; font-size: 16px; }
+window.hm-settings .hm-subhead { padding: 10px 24px; border-bottom: 1px solid #343a5c; }
+window.hm-settings .hm-subhead-title { font-weight: 700; font-size: 16px; }
+/* keybinds */
+window.hm-settings .hm-kb-top { margin: 18px 44px 6px 44px; }
+window.hm-settings .hm-kb-hint { color: #a9b1d6; font-size: 12px; margin: 0 46px; }
+window.hm-settings .section-label { color: #d7729f; font-weight: 800; font-size: 12px; letter-spacing: 1px; margin-top: 14px; }
+window.hm-settings .keycap { background: #2c314a; color: #c0caf5; border: 1px solid #4b517a; border-bottom-width: 2px;
+  border-radius: 5px; padding: 1px 8px; font-weight: 700; font-size: 13px; }
+window.hm-settings .keycap.plus { background: none; border: none; color: #4b517a; padding: 0 2px; }
+window.hm-settings .conflict { color: #f7768e; font-weight: 700; }
+window.hm-settings .hm-empty { color: #a9b1d6; margin: 40px; font-size: 15px; }

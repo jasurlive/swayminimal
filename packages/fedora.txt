@@ -1,0 +1,103 @@
+# swayminimal on Fedora (41 or newer): official repos only (fedora, updates).
+# install.sh installs what is missing, never upgrades what is there (only names not yet installed are passed to dnf).
+# A line is: package  [@tag]  # what for.  Tags: @gpu (any GPU), @intel, @amd, @nvidia (by lspci; --no-gpu skips),
+# @optional (not installed: Settings offers it when you click the button that needs it).
+# Names a release doesn't have are skipped with a warning (install.sh lists them).
+# Power modes come from Fedora's own tuned-ppd (same D-Bus service as power-profiles-daemon).
+
+# Desktop
+sway
+waybar
+greetd
+kitty
+
+# Builds the one C program (helpers/panels.c), the lock and the login screen
+gcc
+pkgconf-pkg-config
+gtk4-devel
+gtk4-layer-shell-devel      # 1.1 or newer.
+json-glib-devel
+pam-devel
+
+# Session plumbing
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+polkit-gnome
+gnome-keyring
+qt6ct
+qt5-qtwayland
+qt6-qtwayland
+xdg-user-dirs
+xdg-utils
+pciutils
+
+# Audio
+pipewire
+pipewire-pulseaudio
+pipewire-alsa
+wireplumber
+alsa-sof-firmware
+
+# Network, Bluetooth, power
+NetworkManager
+NetworkManager-wifi
+dnsmasq
+iw
+hostapd
+nftables
+bluez
+upower
+
+# Screenshots and clipboard
+grim
+slurp
+satty
+wl-clipboard
+
+# Apps the default keybinds open
+Thunar
+gvfs
+firefox
+
+# Look
+google-noto-sans-fonts
+google-noto-serif-fonts
+google-noto-sans-mono-fonts
+google-noto-color-emoji-fonts
+adwaita-cursor-theme
+adwaita-icon-theme
+papirus-icon-theme
+gnome-themes-extra
+adw-gtk3-theme
+
+# GPU drivers (NVIDIA's driver is outside Fedora's repos: install.sh says how)
+mesa-dri-drivers            @gpu
+mesa-vulkan-drivers         @gpu
+libva-intel-media-driver    @intel
+
+# Optional GUI tools
+pavucontrol                 @optional
+blueman                     @optional
+nwg-displays                @optional
+
+# Your tools
+zoxide
+helix
+zip
+unzip
+bsdtar
+git
+gh
+openssh-clients
+curl
+python3
+procps-ng                   # watch
+dosfstools
+ntfs-3g
+ntfsprogs                   # mkfs.ntfs
+parted
+librsvg2-tools              # rsvg-convert
+aircrack-ng
+wireshark-cli               # editcap
+hcxtools
+hashcat

@@ -1,0 +1,104 @@
+# swayminimal on Arch Linux (and Arch-based): official repos only (core, extra).
+# install.sh installs what is missing, never upgrades what is there (pacman -S --needed, no -y).
+# A line is: package  [@tag]  # what for.  Tags: @gpu (any GPU), @intel, @amd, @nvidia (by lspci; --no-gpu skips),
+# @optional (not installed: Settings offers it when you click the button that needs it).
+
+# Desktop
+sway                        # The compositor.
+waybar                      # The bar.
+greetd                      # Login screen on tty1 (bin/swayminimal-greeter).
+kitty                       # Terminal (the launcher's "rm NAME" runs in it).
+
+# Builds the one C program (helpers/panels.c), the lock and the login screen
+gcc
+pkgconf
+gtk4
+gtk4-layer-shell            # Popups, notifications, OSD, lock screen (1.1 or newer).
+json-glib                   # settings.json, waybar config, sway and greetd replies.
+pam                         # Lock screen password check.
+
+# Session plumbing
+xdg-desktop-portal-wlr      # Screen sharing.
+xdg-desktop-portal-gtk      # File pickers.
+polkit-gnome                # Password prompts for system actions.
+gnome-keyring               # Saved passwords (Wi-Fi, browsers).
+qt6ct                       # Dark Qt apps.
+qt5-wayland
+qt6-wayland
+xdg-user-dirs
+xdg-utils
+pciutils                    # lspci: GPU drivers in install.sh.
+
+# Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber                 # wpctl: volume and mute.
+sof-firmware                # Sound on most recent laptops.
+
+# Network, Bluetooth, power
+networkmanager              # Wi-Fi popup, Settings -> Network.
+dnsmasq                     # Hotspot addresses (NetworkManager shared mode).
+iw                          # Hotspot next to the Wi-Fi connection.
+hostapd
+nftables
+bluez                       # Bluetooth toggle (D-Bus, no bluetoothctl).
+power-profiles-daemon       # Battery popup: power modes.
+upower                      # Battery level.
+
+# Screenshots and clipboard
+grim
+slurp
+satty                       # Annotate (Super+A).
+wl-clipboard
+
+# Apps the default keybinds open
+thunar
+gvfs
+firefox
+
+# Look
+noto-fonts
+noto-fonts-emoji
+adwaita-cursors
+adwaita-icon-theme
+papirus-icon-theme
+gnome-themes-extra
+adw-gtk-theme
+
+# GPU drivers
+mesa                        @gpu
+vulkan-icd-loader           @gpu
+vulkan-intel                @intel
+intel-media-driver          @intel
+vulkan-radeon               @amd
+nvidia-open-dkms            @nvidia   # GTX 16xx / RTX 20xx and newer; install.sh adds your kernel's headers.
+nvidia-utils                @nvidia
+egl-wayland                 @nvidia
+libva-nvidia-driver         @nvidia
+
+# Optional GUI tools (Settings -> System opens them)
+pavucontrol                 @optional
+blueman                     @optional
+nwg-displays                @optional
+
+# Your tools
+zoxide
+helix                       # Editor (helix/ config is linked to ~/.config/helix).
+zip
+unzip
+libarchive                  # bsdtar
+git
+github-cli                  # gh
+openssh
+curl
+python
+procps-ng                   # watch
+dosfstools
+ntfs-3g
+parted
+librsvg                     # rsvg-convert
+aircrack-ng
+wireshark-cli               # editcap
+hcxtools
+hashcat

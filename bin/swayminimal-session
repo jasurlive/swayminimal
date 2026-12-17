@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Starts a swayminimal session: the environment apps expect on sway, then sway itself.
+# Run by the login screen (greetd, bin/swayminimal-greeter) or the tty1 autostart (install.sh --tty-login).
+export PATH="$HOME/.local/bin:$PATH"
+export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=sway
+export QT_QPA_PLATFORM="wayland;xcb" QT_QPA_PLATFORMTHEME=qt6ct   # Qt apps: dark palette from ~/.config/qt6ct
+export QT_AUTO_SCREEN_SCALE_FACTOR=1 QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export ELECTRON_OZONE_PLATFORM_HINT=auto MOZ_ENABLE_WAYLAND=1
+export XCURSOR_THEME=Adwaita XCURSOR_SIZE=24
+flags=()
+# NVIDIA's proprietary driver loaded: the usual Wayland variables, and sway refuses it unless told
+if [[ -e /proc/driver/nvidia/version ]]; then
+  export LIBVA_DRIVER_NAME=nvidia __GLX_VENDOR_LIBRARY_NAME=nvidia NVD_BACKEND=direct
+  flags+=(--unsupported-gpu)
+fi
+exec sway "${flags[@]}"

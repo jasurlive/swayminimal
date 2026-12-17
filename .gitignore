@@ -1,0 +1,4 @@
+# rendered by swayminimal-settings / built by bin/swayminimal
+.generated/
+# your settings (Settings writes it)
+settings.json

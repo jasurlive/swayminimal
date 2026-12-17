@@ -1,0 +1,181 @@
+# swayminimal shortcuts: Settings -> Keybinds (Super+H) edits this file and keeps a backup, or edit it by hand
+# and run `swaymsg reload`. A "# N. Name" line starts a section; the comment right above a shortcut names it.
+set $mod Mod4
+set $msg ~/.local/share/swayminimal/bin/swayminimal-msg
+set $scripts ~/.local/share/swayminimal/scripts
+
+# 1. Applications
+# Terminal
+bindsym $mod+space exec kitty
+# Terminal
+bindsym $mod+Return exec kitty
+# Code editor
+bindsym $mod+c exec code
+# File manager
+bindsym $mod+e exec thunar
+# Browser
+bindsym $mod+b exec firefox
+
+# 2. Shell (swayminimal)
+# Toggle launcher
+bindsym $mod+r exec $msg launcher
+# Lock screen
+bindsym $mod+l exec $msg lock
+# Toggle settings
+bindsym $mod+i exec $msg settings
+# Toggle cheatsheet
+bindsym $mod+h exec $msg cheatsheet
+# Control center
+bindsym $mod+s exec $msg control-center
+# Toggle Wi-Fi popup
+bindsym $mod+w exec $msg panel network
+# Toggle calendar popup
+bindsym $mod+d exec $msg panel calendar
+# Toggle battery popup
+bindsym $mod+p exec $msg panel battery
+# Session menu
+bindsym $mod+Escape exec $msg session
+# Toggle bar
+bindsym $mod+m exec $msg bar
+
+# 3. Window Management
+# Close window
+bindsym $mod+q kill
+# Toggle floating
+bindsym $mod+v floating toggle
+# Toggle fullscreen
+bindsym $mod+f fullscreen toggle
+
+# 4. Window Navigation & Layout
+# Next workspace on monitor
+bindsym $mod+Ctrl+Tab exec $msg wm workspace:next-on-output
+# Previous workspace on monitor
+bindsym $mod+Shift+Tab workspace prev_on_output
+# Focus left
+bindsym $mod+Left focus left
+# Focus right
+bindsym $mod+Right focus right
+# Focus up
+bindsym $mod+Up focus up
+# Focus down
+bindsym $mod+Down focus down
+# Cycle windows
+bindsym Alt+Tab exec $msg wm cycle
+# Resize window right
+bindsym $mod+Shift+Right resize grow width 30 px
+# Resize window left
+bindsym $mod+Shift+Left resize shrink width 30 px
+# Resize window up
+bindsym $mod+Shift+Up resize shrink height 30 px
+# Resize window down
+bindsym $mod+Shift+Down resize grow height 30 px
+# Move or swap window left
+bindsym $mod+Ctrl+Shift+Left move left 30 px
+# Move or swap window right
+bindsym $mod+Ctrl+Shift+Right move right 30 px
+# Move or swap window up
+bindsym $mod+Ctrl+Shift+Up move up 30 px
+# Move or swap window down
+bindsym $mod+Ctrl+Shift+Down move down 30 px
+
+# 5. Screenshots
+# Screenshot region
+bindsym Print exec $scripts/screenshot.sh region
+# Screenshot window
+bindsym $mod+Print exec $scripts/screenshot.sh window
+# Screenshot monitor
+bindsym Alt+Print exec $scripts/screenshot.sh output
+# Screenshot whole screen, instantly
+bindsym Shift+Print exec $scripts/screenshot.sh active
+# Screenshot annotate
+bindsym $mod+a exec $scripts/screenshot.sh annotate
+
+# 6. Workspace Switching
+# Workspace 1
+bindsym $mod+1 workspace number 1
+# Move to workspace 1
+bindsym $mod+Shift+1 move container to workspace number 1, workspace number 1
+# Workspace 2
+bindsym $mod+2 workspace number 2
+# Move to workspace 2
+bindsym $mod+Shift+2 move container to workspace number 2, workspace number 2
+# Workspace 3
+bindsym $mod+3 workspace number 3
+# Move to workspace 3
+bindsym $mod+Shift+3 move container to workspace number 3, workspace number 3
+# Workspace 4
+bindsym $mod+4 workspace number 4
+# Move to workspace 4
+bindsym $mod+Shift+4 move container to workspace number 4, workspace number 4
+# Workspace 5
+bindsym $mod+5 workspace number 5
+# Move to workspace 5
+bindsym $mod+Shift+5 move container to workspace number 5, workspace number 5
+# Workspace 6
+bindsym $mod+6 workspace number 6
+# Move to workspace 6
+bindsym $mod+Shift+6 move container to workspace number 6, workspace number 6
+# Workspace 7
+bindsym $mod+7 workspace number 7
+# Move to workspace 7
+bindsym $mod+Shift+7 move container to workspace number 7, workspace number 7
+# Workspace 8
+bindsym $mod+8 workspace number 8
+# Move to workspace 8
+bindsym $mod+Shift+8 move container to workspace number 8, workspace number 8
+# Workspace 9
+bindsym $mod+9 workspace number 9
+# Move to workspace 9
+bindsym $mod+Shift+9 move container to workspace number 9, workspace number 9
+# Workspace 10
+bindsym $mod+0 workspace number 10
+# Move to workspace 10
+bindsym $mod+Shift+0 move container to workspace number 10, workspace number 10
+
+# 7. Workspace Navigation
+# Next workspace
+bindsym $mod+Ctrl+Right exec $msg wm workspace:+1
+# Previous workspace
+bindsym $mod+Ctrl+Left exec $msg wm workspace:-1
+# Open empty workspace
+bindsym $mod+Ctrl+Down exec $msg wm workspace:empty
+# Workspace tabbing
+bindsym $mod+Tab exec $msg wm workspace:next-on-output
+
+# 8. Move Window Across Workspaces
+# Move to next workspace
+bindsym $mod+Ctrl+Alt+Right exec $msg wm move:+1
+# Move to previous workspace
+bindsym $mod+Ctrl+Alt+Left exec $msg wm move:-1
+
+# 9. Mouse Workspace Navigation
+# Scroll to next workspace
+bindsym --whole-window $mod+button5 workspace next
+# Scroll to previous workspace
+bindsym --whole-window $mod+button4 workspace prev
+
+# 10. Mouse Window Management
+# Drag and resize windows with Super held
+floating_modifier $mod normal
+# Resize mode
+bindsym $mod+x mode resize
+
+# 11. Media
+# Play or pause
+bindsym --locked XF86AudioPlay exec $msg media toggle
+# Next track
+bindsym --locked XF86AudioNext exec $msg media next
+# Previous track
+bindsym --locked XF86AudioPrev exec $msg media previous
+# Volume up (hold to accelerate)
+bindsym --locked XF86AudioRaiseVolume exec $scripts/accel-step.sh volume up
+# Volume down (hold to accelerate)
+bindsym --locked XF86AudioLowerVolume exec $scripts/accel-step.sh volume down
+# Volume mute
+bindsym --locked XF86AudioMute exec $msg volume mute
+
+# 12. Brightness
+# Brightness down (hold to accelerate)
+bindsym --locked XF86MonBrightnessDown exec $scripts/accel-step.sh brightness down
+# Brightness up (hold to accelerate)
+bindsym --locked XF86MonBrightnessUp exec $scripts/accel-step.sh brightness up
