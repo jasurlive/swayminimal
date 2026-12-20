@@ -112,3 +112,5 @@ Each key is shown as a keycap next to what it does. Esc closes any popup.
 
 Clicking anywhere outside an open bar popup, or outside Settings, closes it. That click only closes:
 sway has no way to pass it on to the window under it, so click again to use that window.
+
+In the Wi-Fi networks popup, right-click a saved network for Connect / Disconnect, Change password and Forget.
