@@ -99,6 +99,5 @@ ntfs-3g
 parted
 librsvg                     # rsvg-convert
 aircrack-ng
-wireshark-cli               # editcap
 hcxtools
 hashcat

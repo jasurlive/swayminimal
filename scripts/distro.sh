@@ -14,14 +14,14 @@ done
 unset _id
 
 # install / remove / clean commands (as arrays: run with sudo "${PKG_INSTALL[@]}" pkg...). Install asks nothing
-# (install.sh asked first) and never upgrades: no database sync, apt --no-upgrade, and install.sh passes only
-# what not_installed printed. Remove asks first and takes the dependencies nothing else needs along; clean
+# (install.sh asked first; on Debian debconf asks nothing either) and never upgrades: no database sync,
+# apt --no-upgrade, and install.sh passes only what not_installed printed. Remove asks first and takes the dependencies nothing else needs along; clean
 # drops cached package files.
 # pkg_owner FILE: the package that installed FILE (with its version), empty when none did.
 case $DISTRO in
   arch)     PKG_INSTALL=(pacman -S --needed --noconfirm); PKG_REMOVE=(pacman -Rns); PKG_CLEAN=(pacman -Sc --noconfirm)
             pkg_owner() { pacman -Qo "$1" 2>/dev/null | awk '{print $(NF-1), $NF}'; } ;;
-  debian)   PKG_INSTALL=(apt-get install -y --no-upgrade); PKG_REMOVE=(apt-get purge --autoremove); PKG_CLEAN=(apt-get autoclean)
+  debian)   PKG_INSTALL=(env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-upgrade); PKG_REMOVE=(apt-get purge --autoremove); PKG_CLEAN=(apt-get autoclean)
             pkg_owner() { local p; p=$(dpkg -S "$1" 2>/dev/null | head -n1 | cut -d: -f1) && [[ $p ]] \
                             && echo "$p $(dpkg-query -W -f '${Version}' "$p")"; } ;;
   fedora)   PKG_INSTALL=(dnf install -y); PKG_REMOVE=(dnf remove); PKG_CLEAN=(dnf clean packages)
@@ -66,7 +66,7 @@ NEED_BINS=(sway waybar greetd wpctl kitty nmcli dnsmasq iw hostapd nft grim slur
            gcc pkg-config busctl
            # your tools (packages/*.txt, last block)
            zoxide "helix|hx" zip unzip bsdtar git gh scp curl python3 upower watch mkfs.fat "mkfs.ntfs" parted
-           rsvg-convert aircrack-ng editcap hcxpcapngtool hashcat)
+           rsvg-convert aircrack-ng hcxpcapngtool hashcat)
 NEED_LIBS=(gtk4 "gtk4-layer-shell-0 >= 1.1" json-glib-1.0 gio-unix-2.0)   # + PAM headers (not every distro ships pam.pc)
 missing_needs() {   # prints what is missing, one per line
   local b l PATH=$PATH:/usr/sbin:/sbin   # Debian keeps admin tools (iw, dnsmasq, parted...) out of a user's PATH

@@ -92,7 +92,8 @@ if (( ${#SKIP[@]} )); then
 fi
 if (( ${#NEED[@]} )); then
   echo "  to install (${#NEED[@]}): ${NEED[*]}"
-  ask "  Install them with ${PKG_INSTALL[0]}?" || die "nothing installed. Run ./install.sh again when ready."
+  PKG_TOOL=${PKG_INSTALL[0]}; [[ $PKG_TOOL == env ]] && PKG_TOOL=${PKG_INSTALL[2]}   # Debian: env DEBIAN_FRONTEND=... apt-get
+  ask "  Install them with $PKG_TOOL?" || die "nothing installed. Run ./install.sh again when ready."
   log=$(mktemp) rc=0
   sudo "${PKG_INSTALL[@]}" "${NEED[@]}" 2>&1 | tee "$log" || rc=$?
   if (( rc )); then
@@ -100,7 +101,7 @@ if (( ${#NEED[@]} )); then
       die "the mirrors no longer have the versions your package database lists: it is older than they are.
        Update the system yourself (sudo pacman -Syu), then run ./install.sh again."
     fi
-    die "${PKG_INSTALL[0]} failed (see above). Fix it and run ./install.sh again."
+    die "$PKG_TOOL failed (see above). Fix it and run ./install.sh again."
   fi
   rm -f "$log"
   # what this installer added, for ./uninstall.sh --packages (nothing that was there before)

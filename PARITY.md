@@ -325,7 +325,7 @@ Not part of hyprminimal: added on your request, installed with everything else (
 | [x] | upower, procps (`watch`) | `batterylive`, `batteryrep` | new |
 | [x] | dosfstools, ntfs-3g / ntfsprogs, parted | `usb format` | new |
 | [x] | librsvg (`rsvg-convert`) | `icat` SVG thumbnails | new |
-| [x] | aircrack-ng, wireshark-cli (`editcap`), hcxtools, hashcat | Alt+1…9 readline binds, `airon`/`airoff` | new |
+| [x] | aircrack-ng, hcxtools, hashcat | Alt+1…9 readline binds, `airon`/`airoff` | new |
 | [x] | not installed | `code` (VS Code, not in every official repo), `Telegram` (same), `nwg-displays` (optional, §7) | note |
 
 The `.bashrc` stays in `jasurlive`. Its `edithypr`, `scale1`, `scale2` aliases point at Hyprland files; on sway they would edit `~/.config/sway/config`.

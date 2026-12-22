@@ -97,6 +97,5 @@ ntfsprogs                   # mkfs.ntfs
 parted
 rsvg-convert
 aircrack-ng
-wireshark                   # editcap (tshark)
 hcxtools
 hashcat

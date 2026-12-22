@@ -85,12 +85,19 @@ stop_one() {
 # A -lNAME word there links a library that has no pkg-config file everywhere (PAM).
 # Fails when any helper fails to build: its old binary (if any) stays, so callers that only need one to
 # exist go on with it.
+# The lock screen needs gtk4-layer-shell 1.1 (session lock); with an older one (Debian 13 has 1.0.4) it is
+# skipped, not failed: everything else works, and Super+L says why there is no lock screen.
 build_helpers() {
   local src out libs flags pcs lib rc=0
   mkdir -p "$GEN/bin"
   for src in "$DIR"/helpers/*.c; do
     out="$GEN/bin/$(basename "$src" .c)"
     [[ -e $out && -z $(find "$DIR/helpers" -name '*.c' -newer "$out" -print -quit) ]] && continue
+    if [[ ${src##*/} == lock.c ]] && ! pkg-config --atleast-version=1.1 gtk4-layer-shell-0 2>/dev/null; then
+      echo "lock.c skipped: gtk4-layer-shell $(pkg-config --modversion gtk4-layer-shell-0 2>/dev/null || echo '?')" \
+        "is older than 1.1 (session lock)" >>"$RUN/helpers-build.log"
+      continue
+    fi
     flags=()
     read -r libs < "$src"
     if [[ $libs == "// pkg-config: "* ]]; then

@@ -21,6 +21,12 @@ case $cmd in
   lock)           # helpers/lock.c holds sway's session lock. If it crashes, sway keeps the screen locked and lets
                   # a new locker take over: restart it until it exits 0 (= unlocked)
                   mkdir -p "$R"
+                  if [[ ! -x $DIR/.generated/bin/lock ]]; then   # not built: gtk4-layer-shell older than 1.1
+                    busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+                      org.freedesktop.Notifications Notify susssasa{sv}i swayminimal 0 "" "No lock screen" \
+                      "It needs gtk4-layer-shell 1.1 or newer (swayminimal status)." 0 0 6000 >/dev/null 2>&1
+                    exit 1
+                  fi
                   exec 9>"$R/lock.lock"; flock -n 9 || exit 0   # one supervisor (keybind + menu)
                   for (( tries = 0; tries < 20; tries++ )); do
                     "$DIR/.generated/bin/lock" 9>&- && exit 0
